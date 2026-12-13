@@ -73,4 +73,13 @@ test('moderation boundaries and literal SQL/HTML round trip', async t => {
   assert.equal(rows.filter(row => row.kind === 'category').length,1)
   await check(queue,200,{id:category.id,action:'delete'},pw)
   assert.equal(handle.metadata().get('other').category,null)
+  const batch = {action:'add',kind:'tag',labels:['#Лето','лето','На море']}
+  await check(direct,403,batch)
+  await check(tags,400,batch)
+  await check(direct,400,{...batch,labels:['first',author]},pw)
+  await check(direct,400,{...batch,labels:Array(21).fill('a')},pw)
+  assert.deepEqual(handle.metadata().get('other').tags,['кино'])
+  const result = await check(direct,200,batch,pw)
+  assert.deepEqual(result.tags,['кино','лето','на море'])
+  assert.deepEqual(handle.metadata().get('other').tags,result.tags)
 })

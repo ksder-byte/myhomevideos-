@@ -23,6 +23,16 @@
 <div class="row"><h2 id="name"></h2><button aria-label="Закрыть" id="close">✕</button></div><p id="error"></p><section id="discussion">
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
+<details id="owner">
+<summary>Добавить свои теги · Администратор</summary>
+<form id="ownTags">
+<label>До 20 тегов через запятую
+<textarea rows="2" required maxlength="1000" placeholder="лето, поездка на море, #отпуск"></textarea></label>
+<input type="password" required autocomplete="off" placeholder="Пароль администратора" aria-label="Пароль администратора">
+<button class="active">Опубликовать теги</button>
+</form>
+<p id="ownerStatus" role="status"></p>
+</details>
 <h3>Комментарии</h3>
 <form id="comment">
 <input name="author" maxlength="60" placeholder="Ваше имя" aria-label="Ваше имя" required>

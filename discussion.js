@@ -13,15 +13,15 @@ function syncKind() {
 kindField.onchange = syncKind
 let password = '', published = false, video, generation = 0, cursor
 
-async function request(data, before, tagKey) {
-  const url = new URL(login ? '/api/moderation' : '/api/comments',location.origin)
+async function request(data, before, tagKey, ownerPassword) {
+  const url = new URL(login || ownerPassword !== undefined ? '/api/moderation' : '/api/comments',location.origin)
   if (tagMode || tagKey) url.searchParams.set('type','tags')
   if (tagKey) url.searchParams.set('key',tagKey)
   if (login) url.searchParams.set('published',published ? '1' : '0')
   else url.searchParams.set('key',video)
   if (before) url.searchParams.set('before',before)
   const headers = {'X-MHV':'1','Content-Type':'application/json'}
-  if (login) headers['X-Admin-Password'] = password
+  if (login || ownerPassword !== undefined) headers['X-Admin-Password'] = ownerPassword ?? password
   const res = await fetch(url,{headers,method:data?'POST':'GET',body:JSON.stringify(data),redirect:'error'})
   const result = await res.json().catch(() => {throw Error('Ошибка сервера')})
   if (!res.ok) throw Error(result)
@@ -89,11 +89,8 @@ async function refresh(append=false) {
 }
 more.onclick = () => refresh(true)
 
-export function discussion(key,item={},filter) {
+function showTags(item,filter) {
   $('#tags').replaceChildren()
-  $('#tagStatus').textContent = ''
-  $('#suggest').reset()
-  syncKind()
   function group(title,kind,values) {
     if (!values?.length) return
     const row = document.createElement('div')
@@ -111,6 +108,44 @@ export function discussion(key,item={},filter) {
   group('Актёры','actor',item.actors)
   group('Категория','category',item.category ? [item.category] : [])
   group('Теги','tag',item.tags)
+}
+
+let session = 0
+export function discussion(key,item={},filter) {
+  const current = ++session
+  showTags(item,filter)
+  $('#tagStatus').textContent = ''
+  $('#suggest').reset()
+  syncKind()
+  const owner = $('#ownTags')
+  const result = $('#ownerStatus')
+  const submit = owner.querySelector('button')
+  $('#owner').open = false
+  owner.reset()
+  result.textContent = ''
+  submit.disabled = false
+  owner.onsubmit = async event => {
+    event.preventDefault()
+    const field = owner.querySelector('textarea')
+    const secret = owner.querySelector('input')
+    const labels = field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
+    submit.disabled = true
+    result.textContent = 'Публикация…'
+    try {
+      const response = request({action:'add',kind:'tag',labels},null,key,secret.value)
+      secret.value = ''
+      const data = await response
+      if (current !== session) return
+      item.tags = data.tags
+      showTags(item,filter)
+      field.value = ''
+      result.textContent = 'Теги опубликованы'
+    } catch (error) {
+      if (current === session) result.textContent = error.message
+    } finally {
+      if (current === session) submit.disabled = false
+    }
+  }
   generation++
   video = key
   form.reset()

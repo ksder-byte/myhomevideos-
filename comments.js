@@ -100,13 +100,35 @@ export function comments(path, password, library) {
       const kind = data.kind ?? 'tag'
       if (!['actor','category','tag'].includes(kind)) return reply(400,'Неизвестный тип тега')
       const max = kind === 'tag' ? 40 : 80
-      if (!valid(data.label,max)) return reply(400,'Введите название до '+max+' символов')
-      const display = data.label.normalize('NFC').replace(/^\s*#/,'').trim().replace(/\s+/gu,' ')
-      if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’&()-]*$/u.test(display))
-        return reply(400,'Проверьте символы в названии')
-      const normalized = display.toLowerCase()
-      const label = kind === 'tag' ? normalized : kind+':'+normalized
-      const result = (admin ? publish : suggest).run(key,label,kind,kind === 'tag' ? normalized : display)
+      const batch = data.labels !== undefined
+      if (batch && (!admin || kind !== 'tag')) return reply(400,'Пакетная публикация доступна только для тегов администратора')
+      const values = batch ? data.labels : [data.label]
+      if (!Array.isArray(values) || !values.length || values.length > 20)
+        return reply(400,'Укажите от 1 до 20 тегов')
+      const labels = new Map()
+      for (const value of values) {
+        if (typeof value !== 'string') return reply(400,'Проверьте название')
+        const display = value.normalize('NFC').replace(/^\s*#/,'').trim().replace(/\s+/gu,' ')
+        if (!valid(display,max)) return reply(400,'Введите название до '+max+' символов')
+        if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’&()-]*$/u.test(display))
+          return reply(400,'Проверьте символы в названии')
+        const normalized = display.toLowerCase()
+        const label = kind === 'tag' ? normalized : kind+':'+normalized
+        labels.set(label,kind === 'tag' ? normalized : display)
+      }
+      if (batch) {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          for (const [label,display] of labels) publish.run(key,label,kind,display)
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        return reply(200,{tags:db.prepare("SELECT label FROM tags WHERE video=? AND approved=1 AND kind='tag' ORDER BY id").all(key).map(row => row.label)})
+      }
+      const [label,display] = labels.entries().next().value
+      const result = (admin ? publish : suggest).run(key,label,kind,display)
       if (!result.changes) return reply(409,'Такой тег уже предложен или опубликован')
       return reply(201,admin ? 'Тег опубликован' : 'Тег отправлен на модерацию')
     }

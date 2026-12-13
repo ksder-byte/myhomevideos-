@@ -108,3 +108,11 @@ main>.row{display:block}
 #tags strong{width:100%}
 .admin #direct input{min-width:100%}
 }
+
+#owner{border-block:1px solid var(--line);margin:16px 0;padding:13px 0}
+#owner summary{color:var(--accent);font-weight:bold}
+#ownTags{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#ownTags label{width:100%;color:#ccc}
+#ownTags textarea{display:block;margin:6px 0 0}
+#ownTags input{flex:1 1 200px}
+#ownerStatus{color:#ddd}
