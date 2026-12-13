@@ -24,12 +24,24 @@
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
 <details id="owner">
-<summary>Добавить свои теги · Администратор</summary>
+<summary>Редактировать актёров, категорию и теги</summary>
 <form id="ownTags">
-<label>До 20 тегов через запятую
-<textarea rows="2" required maxlength="1000" placeholder="лето, поездка на море, #отпуск"></textarea></label>
-<input type="password" required autocomplete="off" placeholder="Пароль администратора" aria-label="Пароль администратора">
-<button class="active">Опубликовать теги</button>
+<fieldset>
+<legend>Редактор администратора</legend>
+<label>Актёры
+<textarea id="editActors" rows="2" placeholder="Имена через запятую или с новой строки"></textarea></label>
+<label>Категория
+<input id="editCategory" maxlength="80" placeholder="Без категории"></label>
+<label>Теги
+<textarea id="editTags" rows="2" placeholder="Теги через запятую или с новой строки"></textarea></label>
+<div id="removeTags"></div>
+<p>Чтобы удалить имя или категорию, очистите соответствующее поле. Правки вступят в силу после сохранения.</p>
+<div class="saveRow">
+<input id="editPassword" type="password" required autocomplete="off" placeholder="Пароль администратора" aria-label="Пароль администратора">
+<button class="active" type="submit">Сохранить</button>
+<button type="button" id="undoEdit">Отменить правки</button>
+</div>
+</fieldset>
 </form>
 <p id="ownerStatus" role="status"></p>
 </details>

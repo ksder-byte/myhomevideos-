@@ -86,6 +86,9 @@ function openVideo(item) {
     album.value = ''
     tabs[0].click()
     modal.close()
+  },() => {
+    updateCategories()
+    updateRecommendations()
   })
   player.play().catch(() => {})
 }
@@ -166,6 +169,16 @@ function render() {
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
 }
 
+function updateCategories() {
+  const previous = category.value
+  category.length = 1
+  const names = new Map()
+  for (const item of items) if (item.category) names.set(item.category.toLowerCase(),item.category)
+  for (const key of [...names.keys()].sort((a,b) => a.localeCompare(b,'ru')))
+    category.add(new Option(names.get(key),key))
+  if (names.has(previous)) category.value = previous
+}
+
 async function load() {
   $('#retry').hidden = true
   $('#state p').textContent = 'Загружаем видео…'
@@ -178,11 +191,7 @@ async function load() {
       if (!response.ok) return status(await response.text())
       items = await response.json()
     }
-    category.length = 1
-    const names = new Map()
-    for (const item of items) if (item.category) names.set(item.category.toLowerCase(),item.category)
-    for (const key of [...names.keys()].sort((a,b) => a.localeCompare(b,'ru')))
-      category.add(new Option(names.get(key),key))
+    updateCategories()
     album.length = 1
     for (const name of new Set(items.map(item => item.album))) album.add(new Option(name,name))
     tabs.forEach((tab,i) => tab.onclick = () => {

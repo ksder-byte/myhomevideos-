@@ -83,3 +83,42 @@ test('moderation boundaries and literal SQL/HTML round trip', async t => {
   assert.deepEqual(result.tags,['кино','лето','на море'])
   assert.deepEqual(handle.metadata().get('other').tags,result.tags)
 })
+test('metadata editing is authorized, atomic, isolated and rejects stale updates', async t => {
+  const pw = 'test-password-only'
+  const handle = comments(':memory:',pw,async () => ({byKey:new Map([["a'b",1],['other',1]])}))
+  const server = createServer((req,res) => handle(req,new URL(req.url,'http://localhost'),
+    (status,json) => res.writeHead(status).end(json)))
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
+  t.after(() => server.close())
+  const feed = '/api/comments?key=a%27b', admin = '/api/moderation'
+  async function check(path,status,data,pass='',extra={}) {
+    const res = await fetch('http://127.0.0.1:'+server.address().port+path,{
+      method:data?'POST':'GET',body:JSON.stringify(data),
+      headers:{'content-type':'application/json','x-mhv':'1','x-admin-password':pass,...extra}
+    })
+    assert.equal(res.status,status)
+    return res.json()
+  }
+  const tags = feed + '&type=tags'
+  const queue = admin + '?type=tags'
+  const direct = queue+'&key=other'
+  await check(queue+'&key=a%27b',201,{action:'add',kind:'actor',label:"Анна О'Нил"},pw)
+  await check(direct,201,{action:'add',kind:'actor',label:'Иван Иванов'},pw)
+  await check(direct,200,{action:'add',labels:['лето','кино']},pw)
+  const before = handle.metadata().get('other')
+  const edit = {action:'edit',before,actors:['Иван Петров','Анна','анна'],category:'Драма',tags:['Лето','Новинка']}
+  await check(direct,403,edit)
+  await check(tags,403,edit)
+  await check(direct,400,{...edit,actors:[author]},pw)
+  assert.deepEqual(handle.metadata().get('other'),before)
+  await check('/api/comments?type=tags&key=other',201,{label:'pending'})
+  const savedEdit = await check(direct,200,edit,pw)
+  assert.deepEqual(savedEdit,{actors:['Иван Петров','Анна'],category:'Драма',tags:['лето','новинка']})
+  await check(direct,409,edit,pw)
+  const changed = await check(direct,200,{...edit,before:savedEdit,category:'Комедия',actors:['Анна'],tags:[]},pw)
+  assert.deepEqual(changed,{actors:['Анна'],category:'Комедия',tags:[]})
+  await check(direct,200,{...edit,before:changed,actors:[],category:null,tags:[]},pw)
+  assert.equal(handle.metadata().has('other'),false)
+  assert.equal((await check(queue,200,undefined,pw))[0].label,'pending')
+  assert.deepEqual(handle.metadata().get("a'b").actors,["Анна О'Нил"])
+})

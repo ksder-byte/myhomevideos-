@@ -4,6 +4,22 @@ import {createHash,timingSafeEqual} from 'node:crypto'
 const hash = value => createHash('sha256').update(value).digest()
 const valid = (value,max) => typeof value === 'string' && value.trim() && value.length <= max && !value.includes('\0')
 
+function normalizeLabels(kind,values) {
+  const max = kind === 'tag' ? 40 : 80
+  const labels = new Map()
+  for (const value of values) {
+    if (typeof value !== 'string') return null
+    const display = value.normalize('NFC').replace(/^\s*#/,'').trim().replace(/\s+/gu,' ')
+    if (!valid(display,max)) return null
+    if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’&()-]*$/u.test(display))
+      return null
+    const normalized = display.toLowerCase()
+    const label = kind === 'tag' ? normalized : kind+':'+normalized
+    if (!labels.has(label)) labels.set(label,kind === 'tag' ? normalized : display)
+  }
+  return labels
+}
+
 export function comments(path, password, library) {
   if (!password || password.length < 16)
     return (req,url,send) => send(503,JSON.stringify('Комментарии отключены. Настройте ADMIN_PASSWORD.'),'application/json')
@@ -45,6 +61,51 @@ export function comments(path, password, library) {
   const publish = db.prepare('INSERT INTO tags(video,label,kind,display,approved) VALUES(?,?,?,?,1) ON CONFLICT(video,label) DO UPDATE SET approved=1,display=excluded.display')
   const acceptTag = db.prepare('UPDATE tags SET approved=1 WHERE id=? AND approved=0')
   const removeTag = db.prepare('DELETE FROM tags WHERE id=?')
+  const publishedRows = db.prepare('SELECT id,kind,label,display FROM tags WHERE video=? AND approved=1 ORDER BY id')
+  function snapshot(rows) {
+    const meta = {actors:[],category:null,tags:[]}
+    for (const row of rows) {
+      if (row.kind === 'actor') meta.actors.push(row.display)
+      else if (row.kind === 'category') meta.category = row.display
+      else meta.tags.push(row.label)
+    }
+    return meta
+  }
+  function edit(key,data,reply) {
+    const {actors,category,tags,before} = data
+    if (!Array.isArray(actors) || !Array.isArray(tags) || !before ||
+        (category !== null && typeof category !== 'string'))
+      return reply(400,'Передайте актёров, категорию и теги')
+    const groups = new Map()
+    for (const [kind,values] of [['actor',actors],['tag',tags],['category',category===null?[]:[category]]]) {
+      const labels = normalizeLabels(kind,values)
+      if (!labels) return reply(400,'Проверьте символы и длину. До 40 символов для тега и до 80 для имени или категории.')
+      groups.set(kind,labels)
+    }
+    db.exec('BEGIN IMMEDIATE')
+    let saved
+    try {
+      const rows = publishedRows.all(key)
+      const current = snapshot(rows)
+      if (Object.keys(current).some(field => JSON.stringify(current[field]) !== JSON.stringify(before[field]))) {
+        db.exec('ROLLBACK')
+        return reply(409,'Данные уже изменились. Обновите страницу перед редактированием.')
+      }
+      for (const row of rows) {
+        const wanted = groups.get(row.kind)
+        if (!wanted.has(row.label)) removeTag.run(row.id)
+        else if (wanted.get(row.label) === (row.display ?? row.label)) wanted.delete(row.label)
+      }
+      for (const [kind,labels] of groups)
+        for (const [label,display] of labels) publish.run(key,label,kind,display)
+      saved = snapshot(publishedRows.all(key))
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+    return reply(200,saved)
+  }
   const limits = new Map()
   function limited(key, max) {
     const now = Date.now()
@@ -87,7 +148,7 @@ export function comments(path, password, library) {
     let size = 0, chunks = [], data
     for await (const chunk of req.iterator({destroyOnReturn:false})) {
       size += chunk.length
-      if (size > 16384) {
+      if (size > (admin && tagMode ? 131072 : 16384)) {
         req.resume()
         return reply(413,'Слишком большой запрос')
       }
@@ -95,6 +156,11 @@ export function comments(path, password, library) {
     }
     try { data = JSON.parse(Buffer.concat(chunks).toString()) } catch {}
     if (!data || typeof data !== 'object') return reply(400,'Некорректные данные')
+    if (tagMode && data.action === 'edit') {
+      if (!admin) return reply(403,'Только для администратора')
+      if (!(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
+      return edit(key,data,reply)
+    }
     if (tagMode && (!admin || data.action === 'add')) {
       if (admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
       const kind = data.kind ?? 'tag'
@@ -105,17 +171,8 @@ export function comments(path, password, library) {
       const values = batch ? data.labels : [data.label]
       if (!Array.isArray(values) || !values.length || values.length > 20)
         return reply(400,'Укажите от 1 до 20 тегов')
-      const labels = new Map()
-      for (const value of values) {
-        if (typeof value !== 'string') return reply(400,'Проверьте название')
-        const display = value.normalize('NFC').replace(/^\s*#/,'').trim().replace(/\s+/gu,' ')
-        if (!valid(display,max)) return reply(400,'Введите название до '+max+' символов')
-        if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’&()-]*$/u.test(display))
-          return reply(400,'Проверьте символы в названии')
-        const normalized = display.toLowerCase()
-        const label = kind === 'tag' ? normalized : kind+':'+normalized
-        labels.set(label,kind === 'tag' ? normalized : display)
-      }
+      const labels = normalizeLabels(kind,values)
+      if (!labels) return reply(400,'Проверьте символы и длину названия (до '+max+')')
       if (batch) {
         db.exec('BEGIN IMMEDIATE')
         try {

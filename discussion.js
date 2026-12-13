@@ -111,7 +111,7 @@ function showTags(item,filter) {
 }
 
 let session = 0
-export function discussion(key,item={},filter) {
+export function discussion(key,item={},filter,onSaved) {
   const current = ++session
   showTags(item,filter)
   $('#tagStatus').textContent = ''
@@ -119,31 +119,62 @@ export function discussion(key,item={},filter) {
   syncKind()
   const owner = $('#ownTags')
   const result = $('#ownerStatus')
-  const submit = owner.querySelector('button')
+  const actors = $('#editActors'), category = $('#editCategory'), tags = $('#editTags')
+  const secret = $('#editPassword'), fields = owner.querySelector('fieldset')
+  const split = field => field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
+  const snapshot = () => ({actors:item.actors || [],category:item.category ?? null,tags:item.tags || []})
+  function drawTags() {
+    const values = split(tags)
+    $('#removeTags').replaceChildren()
+    values.forEach((value,i) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = value+' ×'
+      button.setAttribute('aria-label','Удалить тег '+value)
+      button.onclick = () => {
+        values.splice(i,1)
+        tags.value = values.join(', ')
+        result.textContent = ''
+        drawTags()
+      }
+      $('#removeTags').append(button)
+    })
+  }
+  function restore() {
+    const data = snapshot()
+    actors.value = data.actors.join(', ')
+    category.value = data.category || ''
+    tags.value = data.tags.join(', ')
+    secret.value = ''
+    result.textContent = ''
+    drawTags()
+  }
   $('#owner').open = false
-  owner.reset()
-  result.textContent = ''
-  submit.disabled = false
+  fields.disabled = false
+  restore()
+  $('#undoEdit').onclick = restore
+  tags.oninput = drawTags
+  owner.oninput = () => { result.textContent = '' }
   owner.onsubmit = async event => {
     event.preventDefault()
-    const field = owner.querySelector('textarea')
-    const secret = owner.querySelector('input')
-    const labels = field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
-    submit.disabled = true
-    result.textContent = 'Публикация…'
+    const changes = {action:'edit',before:snapshot(),actors:split(actors),
+      category:category.value.trim() || null,tags:split(tags)}
+    fields.disabled = true
+    result.textContent = 'Сохранение…'
     try {
-      const response = request({action:'add',kind:'tag',labels},null,key,secret.value)
+      const response = request(changes,null,key,secret.value)
       secret.value = ''
       const data = await response
+      Object.assign(item,data)
+      onSaved?.()
       if (current !== session) return
-      item.tags = data.tags
       showTags(item,filter)
-      field.value = ''
-      result.textContent = 'Теги опубликованы'
+      restore()
+      result.textContent = 'Изменения сохранены'
     } catch (error) {
       if (current === session) result.textContent = error.message
     } finally {
-      if (current === session) submit.disabled = false
+      if (current === session) fields.disabled = false
     }
   }
   generation++

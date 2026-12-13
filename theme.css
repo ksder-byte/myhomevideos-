@@ -116,3 +116,12 @@ main>.row{display:block}
 #ownTags textarea{display:block;margin:6px 0 0}
 #ownTags input{flex:1 1 200px}
 #ownerStatus{color:#ddd}
+
+#ownTags fieldset{margin:0;padding:0;border:0;width:100%;min-width:0}
+#ownTags legend{font-weight:bold;padding:0}
+#ownTags label{display:block;margin:14px 0 6px}
+#editCategory{display:block;width:100%;margin-top:6px}
+.saveRow,#removeTags{display:flex;gap:8px;flex-wrap:wrap}
+#removeTags button{font-size:14px;padding:5px 10px;color:var(--accent);overflow-wrap:anywhere;max-width:100%}
+#removeTags button:hover{color:#ffaaaa}
+#ownTags p{font-size:14px}
