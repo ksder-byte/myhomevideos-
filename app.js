@@ -1,3 +1,4 @@
+import {createCovers} from './covers.js'
 import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
 import {recommend,matchesVideo,categoryGroups} from './catalog.js'
@@ -73,6 +74,7 @@ $('#forget').onclick = () => {
 }
 try { if (localStorage.getItem('mhv-salt')) enable() } catch {}
 
+const covers = createCovers()
 const media = item => '/media?key=' + encodeURIComponent(item.key)
 document.addEventListener('visibilitychange',stopPreview)
 window.addEventListener('blur',stopPreview)
@@ -121,16 +123,7 @@ function card(item) {
   const art = button.firstChild
   art.style.setProperty('--h',[...item.key].reduce((n,c) => (n*31+c.codePointAt(0))%360,0))
   if (recent.includes(item.key)) art.classList.add('watched')
-  function image(src) {
-    const img = new Image()
-    img.loading = 'lazy'
-    img.alt = ''
-    img.onload = () => art.classList.add('covered')
-    img.onerror = () => img.remove()
-    img.src = src
-    art.prepend(img)
-  }
-  if (item.cover) image(media(item)+'&cover=1')
+  covers.attach(art,media(item),item.cover)
   button.querySelector('b').textContent = item.title
   button.querySelector('small').textContent = item.album + ' · ' +
     new Date(item.date).toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'})
@@ -172,6 +165,7 @@ function render() {
   syncTile()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
     (!category.value || (item.category?.toLowerCase() || '*') === category.value) && matchesVideo(item,query))
+  covers.release(grid)
   grid.replaceChildren(...matches.map(card))
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
@@ -216,14 +210,7 @@ function categoryTile(group) {
     tile.style.setProperty('--tone',hue)
   }
   tile.append(icon)
-  if (group.cover) {
-    const img = new Image()
-    img.alt = ''
-    img.loading = 'lazy'
-    img.onerror = () => img.remove()
-    img.src = media(group.cover)+'&cover=1'
-    tile.append(img)
-  }
+  if (group.cover) covers.attach(tile,media(group.cover),group.cover.cover)
   const name = document.createElement('strong')
   name.textContent = group.name
   const count = document.createElement('small')
@@ -243,6 +230,7 @@ function updateCategories() {
   for (const group of groups.slice(1)) category.add(new Option(group.name,group.key))
   category.value = groups.some(group => group.key === previous) ? previous : ''
   $('#categoryRail').hidden = !items.length
+  covers.release(tiles)
   tiles.replaceChildren(...groups.map(categoryTile))
   syncTile()
   scrollControls()

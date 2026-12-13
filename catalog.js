@@ -53,7 +53,7 @@ export function categoryGroups(items) {
     if (!groups.has(key)) groups.set(key,{key,name:item.category || 'Без категории',count:0})
     const group = groups.get(key)
     group.count++
-    if (item.cover && !group.cover) group.cover = item
+    if (!group.cover || (item.cover && !group.cover.cover)) group.cover = item
   }
   const ordered = [...groups.values()].sort((a,b) =>
     a.key === '*' ? 1 : b.key === '*' ? -1 : a.name.localeCompare(b.name,'ru'))

@@ -37,11 +37,11 @@ select{max-width:38%;font-size:14px;padding:7px;background:#191919}
 .card,.card:hover{background:none;padding:0;text-align:left;border:0;align-self:start}
 .art{aspect-ratio:16/9;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:6px;background:linear-gradient(125deg,#131313 10%,hsl(var(--h) 10% 21%),#171717)}
 .art:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(130deg,#ffffff06 0 1px,transparent 1px 14px)}
-.art img{position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.art img,.art canvas{position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .25s}
 .watched:after{content:'Просмотрено';position:absolute;bottom:7px;right:7px;background:#000d;font-size:11px;padding:3px 6px;border-radius:3px}
 .play,.logo{display:grid;place-items:center;padding-left:4px;width:50px;height:50px;border-radius:50%;background:#0009;color:var(--accent);font-size:21px;position:relative}
 .covered .play{opacity:0}
-.card:hover img{transform:scale(1.04)}
+.card:hover img,.card:hover canvas{transform:scale(1.04)}
 .card:hover .play,.card:focus-visible .play{opacity:1;color:#050505;background:var(--accent)}
 .card:hover b{color:var(--accent)}
 .card b,.card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -142,7 +142,7 @@ main>.row{display:block}
 #tiles{position:relative;display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
 #tiles::-webkit-scrollbar{display:none}
 #tiles button{position:relative;isolation:isolate;flex:0 0 clamp(104px,9vw,136px);aspect-ratio:1;overflow:hidden;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:9px;border-radius:10px;border:0;background:linear-gradient(135deg,hsl(var(--tone,34) 48% 31%),#181818)}
-#tiles img,#tiles button:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#tiles img,#tiles canvas,#tiles button:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 #tiles button:after{content:'';background:linear-gradient(transparent 15%,#0007 46%,#000e);z-index:-1;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff24}
 #tiles button:hover:after{box-shadow:inset 0 0 0 1px #ffb84d}
 #tiles button[aria-pressed=true]:after{box-shadow:inset 0 0 0 2px var(--accent)}
