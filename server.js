@@ -40,8 +40,8 @@ function library() {
 const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
 async function feed() {
   const {items} = await library()
-  const tags = handleComments.tags?.() || new Map()
-  return items.map(item => ({...item,tags:tags.get(item.key) || [],cover:!!item.cover}))
+  const metadata = handleComments.metadata?.() || new Map()
+  return items.map(item => ({...item,tags:[],actors:[],category:null,...metadata.get(item.key),cover:!!item.cover}))
 }
 
 createServer(async (req,res) => {

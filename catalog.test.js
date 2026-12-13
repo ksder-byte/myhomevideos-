@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {catalog,recommend} from './catalog.js'
+import {catalog,recommend,matchesVideo} from './catalog.js'
 
 const items = catalog([
   'v/Море/За_городом.MP4','v/Море/За_городом.webp','v/Море/Закат.webm',
@@ -23,4 +23,16 @@ test('prefer unwatched videos from recently watched albums', () => {
 test('shared tags can outrank a newer video', () => {
   const tagged = items.map((item,i) => ({...item,album:String(i),tags:i?['travel']:[]}))
   assert.deepEqual(recommend(tagged,[tagged[2].key]),[tagged[1],tagged[0],tagged[2]])
+})
+
+test('actor and category search, case insensitive ranking and separate namespaces', () => {
+  const film = {key:'x',title:'Путь',album:'A',tags:[],actors:['Анна Ли'],category:'Драма'}
+  assert.ok(matchesVideo(film,'@анна ли'))
+  assert.ok(matchesVideo(film,'драм'))
+  assert.ok(matchesVideo(film,'категория:драма'))
+  assert.ok(!matchesVideo(film,'#драма'))
+  for (const match of [{category:'драма'},{actors:['Анна ЛИ']}]) {
+    const list = [{key:'a',album:'B',tags:['драма']},{key:'b',album:'C',...match},film]
+    assert.equal(recommend(list,['x'])[0].key,'b')
+  }
 })

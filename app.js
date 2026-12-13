@@ -1,8 +1,8 @@
 import {discussion} from './discussion.js'
-import {recommend} from './catalog.js'
+import {recommend,matchesVideo} from './catalog.js'
 
 const $ = selector => document.querySelector(selector)
-const grid = $('#grid'), search = $('#search'), album = $('select')
+const grid = $('#grid'), search = $('#search'), album = $('#album'), category = $('#category')
 const modal = $('dialog'), player = $('video')
 const tabs = [...document.querySelectorAll('nav button')]
 let items = [], mode = 0, recent = [], selected
@@ -80,8 +80,9 @@ function openVideo(item) {
   player.src = media(item)
   modal.showModal()
   modal.scrollTop = 0
-  discussion(item.key,item.tags,tag => {
-    search.value = '#'+tag
+  discussion(item.key,item,(kind,tag) => {
+    category.value = kind === 'category' ? tag.toLowerCase() : ''
+    search.value = kind === 'category' ? '' : (kind === 'actor' ? '@' : '#')+tag
     album.value = ''
     tabs[0].click()
     modal.close()
@@ -125,6 +126,18 @@ function card(item) {
   button.querySelector('b').textContent = item.title
   button.querySelector('small').textContent = item.album + ' · ' +
     new Date(item.date).toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'})
+  if (item.category) {
+    const badge = document.createElement('span')
+    badge.className = 'category'
+    badge.textContent = item.category
+    art.append(badge)
+  }
+  if (item.actors?.length) {
+    const cast = document.createElement('small')
+    cast.textContent = item.actors.join(', ')
+    cast.className = 'cast'
+    button.append(cast)
+  }
   button.onclick = () => openVideo(item)
   return button
 }
@@ -147,7 +160,7 @@ function render() {
   } else if (mode === 0 && recent.length) list = recommend(items,recent)
   const query = search.value.trim().toLowerCase()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
-    (query.startsWith('#') ? item.tags.includes(query.slice(1)) : (item.title+' '+item.album+' '+item.tags.join(' ')).toLowerCase().includes(query)))
+    (!category.value || item.category?.toLowerCase() === category.value) && matchesVideo(item,query))
   grid.replaceChildren(...matches.map(card))
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
@@ -165,6 +178,11 @@ async function load() {
       if (!response.ok) return status(await response.text())
       items = await response.json()
     }
+    category.length = 1
+    const names = new Map()
+    for (const item of items) if (item.category) names.set(item.category.toLowerCase(),item.category)
+    for (const key of [...names.keys()].sort((a,b) => a.localeCompare(b,'ru')))
+      category.add(new Option(names.get(key),key))
     album.length = 1
     for (const name of new Set(items.map(item => item.album))) album.add(new Option(name,name))
     tabs.forEach((tab,i) => tab.onclick = () => {
@@ -172,7 +190,7 @@ async function load() {
       tabs.forEach(t => t.classList.toggle('active',t === tab))
       render()
     })
-    search.oninput = album.onchange = render
+    search.oninput = category.onchange = album.onchange = render
     updateRecommendations()
   } catch { status('Не удалось получить видео. Проверьте соединение.') }
 }

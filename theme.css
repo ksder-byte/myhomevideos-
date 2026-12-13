@@ -89,3 +89,22 @@ dialog{padding:10px}
 #suggest button{font-size:13px;padding:10px}
 }
 @media(max-width:360px){#grid{grid-template-columns:1fr}}
+
+.filters,#tags>div{display:flex;align-items:center;gap:8px}
+.filters select{max-width:210px}
+.category{position:absolute;top:8px;left:8px;max-width:90%;background:#000d;color:var(--accent);border-radius:4px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.card .cast{color:#ddd;margin-top:3px}
+#tags{display:block}
+#tags>div{flex-wrap:wrap;margin-bottom:12px}
+#tags strong{width:94px;color:#ccc;font-size:14px}
+#tags button{margin:0}
+.admin select[name=kind],#suggest select{width:auto;max-width:100%;padding:10px}
+@media(max-width:720px){
+main>.row{display:block}
+.filters{margin:0 0 16px}
+.filters select{flex:1;max-width:50%}
+#suggest{display:grid;grid-template-columns:auto 1fr}
+#suggest button{grid-column:1/-1}
+#tags strong{width:100%}
+.admin #direct input{min-width:100%}
+}

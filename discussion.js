@@ -3,6 +3,14 @@ const login = $('#login'), form = $('#comment'), notice = $('#notice')
 const list = $('#entries'), more = $('#more')
 let tagMode = false
 const direct = $('#direct')
+const kindField = $('select[name="kind"]')
+const labelField = login ? $('#direct input') : $('#suggest input')
+function syncKind() {
+  labelField.maxLength = kindField.value === 'tag' ? 40 : 80
+  labelField.placeholder = kindField.value === 'actor' ? 'Имя актёра' :
+    kindField.value === 'category' ? 'Название категории' : 'Название тега'
+}
+kindField.onchange = syncKind
 let password = '', published = false, video, generation = 0, cursor
 
 async function request(data, before, tagKey) {
@@ -29,14 +37,15 @@ function entry(row) {
     return node
   }
   if (login) add('small',row.video)
-  if (tagMode) add('p','#'+row.label)
+  if (tagMode) add('p',({actor:'Актёр · ',category:'Категория · ',tag:'#'}[row.kind] || '#')+row.label)
   else add('div',row.author + ' · ' + new Date(row.created).toLocaleString('ru'))
   if (!tagMode) add('p',row.body)
   function action(label,kind,style) {
     const button = add('button',label)
     button.className = style
     button.onclick = async () => {
-      if (kind === 'delete' && !confirm('Удалить комментарий без возможности восстановления?')) return
+      if (kind === 'delete' && !confirm('Удалить запись без возможности восстановления?')) return
+      if (kind === 'approve' && row.kind === 'category' && !confirm('Заменить текущую категорию видео на «'+row.label+'»?')) return
       const version = generation
       button.disabled = true
       try {
@@ -80,16 +89,28 @@ async function refresh(append=false) {
 }
 more.onclick = () => refresh(true)
 
-export function discussion(key,tags=[],filter) {
+export function discussion(key,item={},filter) {
   $('#tags').replaceChildren()
   $('#tagStatus').textContent = ''
   $('#suggest').reset()
-  for (const tag of tags) {
-    const chip = document.createElement('button')
-    chip.textContent = '#'+tag
-    chip.onclick = () => filter(tag)
-    $('#tags').append(chip)
+  syncKind()
+  function group(title,kind,values) {
+    if (!values?.length) return
+    const row = document.createElement('div')
+    const heading = document.createElement('strong')
+    heading.textContent = title
+    row.append(heading)
+    for (const value of values) {
+      const chip = document.createElement('button')
+      chip.textContent = kind === 'tag' ? '#'+value : value
+      chip.onclick = () => filter(kind,value)
+      row.append(chip)
+    }
+    $('#tags').append(row)
   }
+  group('Актёры','actor',item.actors)
+  group('Категория','category',item.category ? [item.category] : [])
+  group('Теги','tag',item.tags)
   generation++
   video = key
   form.reset()
@@ -118,7 +139,8 @@ if (login) {
     event.preventDefault()
     const field = direct.querySelector('input')
     try {
-      await request({action:'add',label:field.value},null,direct.querySelector('select').value)
+      if (kindField.value === 'category' && !confirm('Опубликовать категорию? Она заменит предыдущую для этого видео.')) return
+      await request({action:'add',kind:kindField.value,label:field.value},null,direct.querySelector('select').value)
       field.value = ''
       if (tagMode && password) $('#published').click()
     } catch (error) { notice.textContent = error.message }
@@ -133,6 +155,7 @@ if (login) {
     tagMode = false
     direct.hidden = true
     direct.reset()
+    syncKind()
     $('#kind').textContent = 'К тегам →'
     password = ''
     generation++
@@ -155,7 +178,7 @@ if (login) {
     const key = video
     const input = $('#suggest input')
     try {
-      const message = await request({label:input.value},null,key)
+      const message = await request({kind:kindField.value,label:input.value},null,key)
       if (key === video) {
         input.value = ''
         $('#tagStatus').textContent = message

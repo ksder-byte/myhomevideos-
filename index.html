@@ -5,7 +5,7 @@
 <title>MyHomeVideo</title>
 <link rel="stylesheet" href="/theme.css">
 <header><div class="top"><a href="/" class="brand" aria-label="MyHomeVideo"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true"><path fill="#ff9900" d="M2 13 18 1l16 12v15q0 3-3 3H5q-3 0-3-3Z"/><path d="M14 11v14l12-7Z"/></svg>MyHome<span>Video</span></a>
-<form id="find" role="search"><input type="search" placeholder="Поиск видео, альбомов и тегов" aria-label="Поиск" id="search">
+<form id="find" role="search"><input type="search" placeholder="Поиск видео, актёров, категорий и тегов" aria-label="Поиск" id="search">
 <button class="active" aria-label="Найти"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button></form>
 <a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a></div></header>
 <div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
@@ -15,14 +15,14 @@
 <span id="profileState" role="status"></span>
 <p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
 <span id="remoteState" role="status"></span></details></div>
-<main><div class="row"><h1>Рекомендации</h1><select aria-label="Альбом"><option value="">Все альбомы</option></select></div>
+<main><div class="row"><h1>Рекомендации</h1><div class="filters"><select id="category" aria-label="Категория"><option value="">Все категории</option></select><select id="album" aria-label="Альбом"><option value="">Все альбомы</option></select></div></div>
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>
 </main>
 <dialog aria-labelledby="name"><video controls playsinline></video>
 <div class="row"><h2 id="name"></h2><button aria-label="Закрыть" id="close">✕</button></div><p id="error"></p><section id="discussion">
 <div id="tags"></div>
-<form id="suggest"><input placeholder="Предложить тег" aria-label="Предложить тег" maxlength="40" required><button>Отправить тег</button></form><p id="tagStatus" role="status"></p>
+<form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
 <h3>Комментарии</h3>
 <form id="comment">
 <input name="author" maxlength="60" placeholder="Ваше имя" aria-label="Ваше имя" required>

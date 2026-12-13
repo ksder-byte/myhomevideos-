@@ -14,17 +14,33 @@ export function catalog(objects, prefix) {
     .sort((a,b) => b.date - a.date)
 }
 
+function features(item) {
+  const values = (item.tags || []).map(tag => 'tag:'+tag)
+  for (const actor of item.actors || []) values.push('actor:'+actor.toLowerCase())
+  if (item.category) values.push('category:'+item.category.toLowerCase())
+  return values
+}
+
+export function matchesVideo(item,query) {
+  const actors = item.actors || []
+  const category = item.category || ''
+  if (query.startsWith('@')) return actors.some(name => name.toLowerCase() === query.slice(1))
+  if (query.startsWith('#')) return item.tags.includes(query.slice(1))
+  if (query.startsWith('категория:')) return category.toLowerCase() === query.slice(10).trim()
+  return [item.title,item.album,category,...actors,...item.tags].some(value => value.toLowerCase().includes(query))
+}
+
 export function recommend(items, history) {
   const tags = new Map()
   const weights = new Map()
   for (const item of items) {
     const index = history.indexOf(item.key)
-    if (index >= 0) for (const tag of item.tags || [])
+    if (index >= 0) for (const tag of features(item))
       tags.set(tag,(tags.get(tag) || 0) + 1/(index+1))
     if (index >= 0) weights.set(item.album, (weights.get(item.album) || 0) + 1/(index+1))
   }
   const score = (item, index) => (history.includes(item.key) ? -100 : 0)
-    + 2 * Math.max(0,...(item.tags || []).map(tag => tags.get(tag) || 0))
+    + 2 * Math.max(0,...features(item).map(tag => tags.get(tag) || 0))
     + (weights.get(item.album) || 0) + 1/(index+1)
   return items.map((item,i) => ({item, rank: score(item,i)}))
     .sort((a,b) => b.rank - a.rank).map(x => x.item)

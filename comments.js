@@ -20,15 +20,29 @@ export function comments(path, password, library) {
   ) STRICT;
   CREATE INDEX IF NOT EXISTS video_comments ON comments(video,approved,id);
   CREATE INDEX IF NOT EXISTS moderation ON comments(approved,id);`)
+  // Legacy labels cannot contain ':'. Keep the unique key and existing IDs intact.
+  if (!db.prepare('PRAGMA table_info(tags)').all().some(column => column.name === 'kind')) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE tags ADD COLUMN kind TEXT NOT NULL DEFAULT 'tag';
+      ALTER TABLE tags ADD COLUMN display TEXT;
+      COMMIT;`)
+  }
+  for (const event of ['INSERT','UPDATE']) {
+    db.exec(`CREATE TRIGGER IF NOT EXISTS category_${event} AFTER ${event} ON tags
+      WHEN NEW.kind='category' AND NEW.approved=1
+      BEGIN
+        DELETE FROM tags WHERE video=NEW.video AND kind='category' AND approved=1 AND id<>NEW.id;
+      END;`)
+  }
   const insert = db.prepare('INSERT INTO comments(video,author,body,created) VALUES(?,?,?,?)')
   const visible = db.prepare('SELECT id,author,body,created FROM comments WHERE video=? AND approved=1 AND id<? ORDER BY id DESC LIMIT 50')
   const queue = db.prepare('SELECT * FROM comments WHERE approved=? AND id<? ORDER BY id DESC LIMIT 50')
   const approve = db.prepare('UPDATE comments SET approved=1 WHERE id=? AND approved=0')
   const remove = db.prepare('DELETE FROM comments WHERE id=?')
-  const tags = db.prepare('SELECT video,label FROM tags WHERE approved=1 ORDER BY id')
-  const tagQueue = db.prepare('SELECT * FROM tags WHERE approved=? AND id<? ORDER BY id DESC LIMIT 50')
-  const suggest = db.prepare('INSERT OR IGNORE INTO tags(video,label) VALUES(?,?)')
-  const publish = db.prepare('INSERT INTO tags(video,label,approved) VALUES(?,?,1) ON CONFLICT(video,label) DO UPDATE SET approved=1')
+  const tags = db.prepare('SELECT video,kind,coalesce(display,label) AS label FROM tags WHERE approved=1 ORDER BY id')
+  const tagQueue = db.prepare('SELECT id,video,kind,coalesce(display,label) AS label,approved FROM tags WHERE approved=? AND id<? ORDER BY id DESC LIMIT 50')
+  const suggest = db.prepare('INSERT OR IGNORE INTO tags(video,label,kind,display) VALUES(?,?,?,?)')
+  const publish = db.prepare('INSERT INTO tags(video,label,kind,display,approved) VALUES(?,?,?,?,1) ON CONFLICT(video,label) DO UPDATE SET approved=1,display=excluded.display')
   const acceptTag = db.prepare('UPDATE tags SET approved=1 WHERE id=? AND approved=0')
   const removeTag = db.prepare('DELETE FROM tags WHERE id=?')
   const limits = new Map()
@@ -83,10 +97,16 @@ export function comments(path, password, library) {
     if (!data || typeof data !== 'object') return reply(400,'Некорректные данные')
     if (tagMode && (!admin || data.action === 'add')) {
       if (admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
-      if (!valid(data.label,40)) return reply(400,'Введите тег до 40 символов')
-      const label = data.label.normalize('NFC').trim().replace(/^#/,'').toLowerCase()
-      if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u.test(label)) return reply(400,'Допустимы буквы, цифры, пробел, дефис и подчёркивание')
-      const result = (admin ? publish : suggest).run(key,label)
+      const kind = data.kind ?? 'tag'
+      if (!['actor','category','tag'].includes(kind)) return reply(400,'Неизвестный тип тега')
+      const max = kind === 'tag' ? 40 : 80
+      if (!valid(data.label,max)) return reply(400,'Введите название до '+max+' символов')
+      const display = data.label.normalize('NFC').replace(/^\s*#/,'').trim().replace(/\s+/gu,' ')
+      if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.'’&()-]*$/u.test(display))
+        return reply(400,'Проверьте символы в названии')
+      const normalized = display.toLowerCase()
+      const label = kind === 'tag' ? normalized : kind+':'+normalized
+      const result = (admin ? publish : suggest).run(key,label,kind,kind === 'tag' ? normalized : display)
       if (!result.changes) return reply(409,'Такой тег уже предложен или опубликован')
       return reply(201,admin ? 'Тег опубликован' : 'Тег отправлен на модерацию')
     }
@@ -103,11 +123,14 @@ export function comments(path, password, library) {
     insert.run(key,data.author.trim(),data.body.trim(),Date.now())
     reply(201,'Комментарий отправлен на модерацию')
   }
-  handle.tags = () => {
+  handle.metadata = () => {
     const index = new Map()
-    for (const {video,label} of tags.iterate()) {
-      if (!index.has(video)) index.set(video,[])
-      index.get(video).push(label)
+    for (const {video,kind,label} of tags.iterate()) {
+      if (!index.has(video)) index.set(video,{tags:[],actors:[],category:null})
+      const item = index.get(video)
+      if (kind === 'actor') item.actors.push(label)
+      else if (kind === 'category') item.category = label
+      else item.tags.push(label)
     }
     return index
   }

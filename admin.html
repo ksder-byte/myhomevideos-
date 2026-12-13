@@ -10,7 +10,7 @@
 <form id="login"><input type="password" placeholder="Пароль администратора" aria-label="Пароль администратора" autocomplete="current-password" required><button class="active">Войти</button></form>
 <nav hidden><button id="kind">К тегам →</button><button class="active" id="pending">На проверке</button><button id="published">Опубликованные</button><button id="logout">Выйти</button></nav>
 <form hidden id="direct"><select aria-label="Видео" required></select>
-<input required maxlength="40" placeholder="Новый тег" aria-label="Новый тег"><button>Опубликовать тег</button></form>
+<select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input required maxlength="40" placeholder="Имя или название" aria-label="Имя или название"><button>Опубликовать</button></form>
 <p id="notice" role="status"></p><div id="entries"></div>
 <button id="more" hidden>Показать ещё</button>
 </main><script type="module" src="/discussion.js"></script>
