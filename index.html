@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyHomeVideo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;background:#101114;color:#f6f7fa;font:16px system-ui,sans-serif;max-width:1560px;padding:0 5% 60px}
+header,nav,.row,.brand{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{padding:24px 0 32px}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.9px}
+.logo{display:grid;place-items:center;background:#c1fa78;color:#101114;width:36px;height:32px;border-radius:11px;font-size:16px}
+input,button,select{font:inherit;color:inherit;border:0;border-radius:30px;background:#23252b;padding:11px 18px}
+input{width:min(38vw,400px)}
+button,select{cursor:pointer}
+button:hover,select:hover{background:#363943}
+.active,.active:hover{background:#c1fa78;color:#101114;font-weight:650}
+nav{overflow:auto;white-space:nowrap;gap:7px}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:32px 0 22px}
+select{max-width:36%;font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:30px 20px}
+.card,.card:hover{padding:0;text-align:left;background:none;border-radius:15px;min-width:0}
+.art{display:grid;place-items:center;position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:16px;background:radial-gradient(ellipse at 70% 120%,hsl(var(--h) 84% 66%),transparent 65%),linear-gradient(140deg,#171927,hsl(var(--h) 47% 32%))}
+img{position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+.card:hover img{transform:scale(1.05)}
+.play{position:relative;display:grid;place-items:center;width:48px;height:48px;padding-left:3px;border-radius:50%;background:#10111485;backdrop-filter:blur(8px)}
+.card:hover .play{color:#111;background:#c1fa78}
+b,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{margin:12px 0 5px;font-size:18px}
+small,p{color:#aaadb9}
+#state{padding:10vh 20px;text-align:center;border-radius:24px;background:linear-gradient(120deg,#1f2826,#20212c)}
+#state .logo{margin:auto;width:64px;height:52px;font-size:23px;border-radius:18px}
+dialog{background:#17181c;color:inherit;border:0;width:min(960px,96%);padding:16px;border-radius:20px}
+dialog::backdrop{background:#000c}
+video{width:100%;max-height:70vh;background:black;border-radius:10px}
+h2{overflow-wrap:anywhere;font-size:20px}
+@media(max-width:620px){header{align-items:stretch;flex-direction:column;padding-bottom:18px}input{width:100%}nav button{font-size:14px;padding:10px 13px}}
+</style>
+<header><div class="brand"><span class="logo">▶</span>MyHomeVideo</div>
+<input type="search" placeholder="Поиск по видео и альбомам" aria-label="Поиск" id="search"></header>
+<nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
+<main>
+<div class="row"><h1>Рекомендации</h1><select aria-label="Альбом"><option value="">Все альбомы</option></select></div>
+<section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
+<section id="grid"></section>
+</main>
+<dialog aria-labelledby="name"><video controls playsinline></video>
+<div class="row"><h2 id="name"></h2><button aria-label="Закрыть" id="close">✕</button></div><p id="error"></p></dialog>
+<script type="module" src="/app.js"></script>
+</html>
