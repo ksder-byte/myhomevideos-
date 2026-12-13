@@ -131,3 +131,9 @@ main>.row{display:block}
 
 
 @media(max-width:540px){.account .adminLink span{display:none}.account{gap:7px}}
+
+.art .preview,.previewProgress{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1}
+.art .preview{height:100%;width:100%;max-height:none;object-fit:cover}
+.previewProgress{top:auto;height:4px;background:#ffffff59;mask-image:repeating-linear-gradient(90deg,black 0 calc(100% / var(--count) - 2px),transparent calc(100% / var(--count) - 2px) calc(100% / var(--count)))}
+.previewProgress:before{content:'';display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(var(--fraction,0));transition:transform .2s linear}
+.art .visible{opacity:1}

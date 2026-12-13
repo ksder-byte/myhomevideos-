@@ -1,3 +1,4 @@
+import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
 import {recommend,matchesVideo} from './catalog.js'
 
@@ -73,7 +74,11 @@ $('#forget').onclick = () => {
 try { if (localStorage.getItem('mhv-salt')) enable() } catch {}
 
 const media = item => '/media?key=' + encodeURIComponent(item.key)
+document.addEventListener('visibilitychange',stopPreview)
+window.addEventListener('blur',stopPreview)
+window.addEventListener('pagehide',stopPreview)
 function openVideo(item) {
+  stopPreview()
   selected = item
   $('#name').textContent = item.title
   $('#error').textContent = ''
@@ -141,6 +146,7 @@ function card(item) {
     cast.className = 'cast'
     button.append(cast)
   }
+  previewOnHover(button,art,media(item))
   button.onclick = () => openVideo(item)
   return button
 }
@@ -151,6 +157,7 @@ function status(message) {
   $('#retry').hidden = !message
 }
 function render() {
+  stopPreview()
   $('h1').textContent = ['Рекомендации','Новые видео','История просмотров'][mode]
   const byKey = new Map(items.map(item => [item.key,item]))
   let list = items
