@@ -137,3 +137,29 @@ main>.row{display:block}
 .previewProgress{top:auto;height:4px;background:#ffffff59;mask-image:repeating-linear-gradient(90deg,black 0 calc(100% / var(--count) - 2px),transparent calc(100% / var(--count) - 2px) calc(100% / var(--count)))}
 .previewProgress:before{content:'';display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(var(--fraction,0));transition:transform .2s linear}
 .art .visible{opacity:1}
+
+#categoryRail{position:relative;margin:19px 0 0}
+#tiles{position:relative;display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+#tiles::-webkit-scrollbar{display:none}
+#tiles button{position:relative;isolation:isolate;flex:0 0 clamp(104px,9vw,136px);aspect-ratio:1;overflow:hidden;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:9px;border-radius:10px;border:0;background:linear-gradient(135deg,hsl(var(--tone,34) 48% 31%),#181818)}
+#tiles img,#tiles button:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#tiles button:after{content:'';background:linear-gradient(transparent 15%,#0007 46%,#000e);z-index:-1;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff24}
+#tiles button:hover:after{box-shadow:inset 0 0 0 1px #ffb84d}
+#tiles button[aria-pressed=true]:after{box-shadow:inset 0 0 0 2px var(--accent)}
+#tiles button[aria-pressed=true] strong{color:var(--accent)}
+#tiles button:focus-visible{outline-offset:-5px;outline-color:white}
+#tiles strong{font-size:15px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+#tiles small{font-weight:400;color:#ccc;margin-top:3px;font-size:12px}
+.tileIcon{position:absolute;top:3%;right:9%;font-size:62px;line-height:1;font-weight:900;color:#ffffff29;z-index:-3}
+#tiles button:first-child .tileIcon{top:14px;left:11px;width:11px;height:11px;border-radius:2px;background:var(--accent);box-shadow:14px 0 var(--accent),0 14px var(--accent),14px 14px var(--accent)}
+#categoryRail>button{position:absolute;top:50%;transform:translateY(-50%);z-index:1;width:34px;height:42px;padding:0;background:#171717f5;border:1px solid #525252;border-radius:8px;font-size:28px;line-height:1}
+#categoryRail>button:disabled{visibility:hidden}
+#prevCategory{left:-10px}
+#nextCategory{right:-10px}
+@media(max-width:720px){
+#tiles{gap:9px}
+#tiles button{flex-basis:97px;padding:8px}
+#tiles strong{font-size:14px}
+#categoryRail{margin-top:13px}
+#categoryRail>button{height:34px;width:26px}
+}

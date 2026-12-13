@@ -45,3 +45,17 @@ export function recommend(items, history) {
   return items.map((item,i) => ({item, rank: score(item,i)}))
     .sort((a,b) => b.rank - a.rank).map(x => x.item)
 }
+
+export function categoryGroups(items) {
+  const groups = new Map()
+  for (const item of items) {
+    const key = item.category?.toLowerCase() || '*'
+    if (!groups.has(key)) groups.set(key,{key,name:item.category || 'Без категории',count:0})
+    const group = groups.get(key)
+    group.count++
+    if (item.cover && !group.cover) group.cover = item
+  }
+  const ordered = [...groups.values()].sort((a,b) =>
+    a.key === '*' ? 1 : b.key === '*' ? -1 : a.name.localeCompare(b.name,'ru'))
+  return [{key:'',name:'Все',count:items.length},...ordered]
+}

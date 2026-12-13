@@ -15,7 +15,13 @@
 <span id="profileState" role="status"></span>
 <p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
 <span id="remoteState" role="status"></span></details></div>
-<main><div class="row"><h1>Рекомендации</h1><div class="filters"><select id="category" aria-label="Категория"><option value="">Все категории</option></select><select id="album" aria-label="Альбом"><option value="">Все альбомы</option></select></div></div>
+<main>
+<section id="categoryRail" aria-label="Категории видео" hidden>
+<button id="prevCategory" aria-label="Прокрутить категории влево" hidden>‹</button>
+<div id="tiles" role="group" aria-label="Выбор категории"></div>
+<button id="nextCategory" aria-label="Прокрутить категории вправо" hidden>›</button>
+</section>
+<div class="row"><h1>Рекомендации</h1><div class="filters"><select id="category" aria-label="Категория"><option value="">Все категории</option></select><select id="album" aria-label="Альбом"><option value="">Все альбомы</option></select></div></div>
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>
 </main>

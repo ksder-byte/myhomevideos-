@@ -1,6 +1,6 @@
 import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
-import {recommend,matchesVideo} from './catalog.js'
+import {recommend,matchesVideo,categoryGroups} from './catalog.js'
 
 const $ = selector => document.querySelector(selector)
 const grid = $('#grid'), search = $('#search'), album = $('#album'), category = $('#category')
@@ -169,21 +169,83 @@ function render() {
     list = top.concat(rest)
   } else if (mode === 0 && recent.length) list = recommend(items,recent)
   const query = search.value.trim().toLowerCase()
+  syncTile()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
-    (!category.value || item.category?.toLowerCase() === category.value) && matchesVideo(item,query))
+    (!category.value || (item.category?.toLowerCase() || '*') === category.value) && matchesVideo(item,query))
   grid.replaceChildren(...matches.map(card))
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
 }
 
+const tiles = $('#tiles')
+const prev = $('#prevCategory'), next = $('#nextCategory')
+function scrollControls() {
+  const overflow = tiles.scrollWidth - tiles.clientWidth
+  prev.hidden = next.hidden = overflow < 2
+  prev.disabled = tiles.scrollLeft < 2
+  next.disabled = tiles.scrollLeft >= overflow - 2
+}
+tiles.onscroll = scrollControls
+new ResizeObserver(scrollControls).observe(tiles)
+for (const arrow of [prev,next]) {
+  arrow.onclick = () => tiles.scrollBy({left:(arrow === prev ? -1 : 1)*tiles.clientWidth*0.8,
+    behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
+}
+function syncTile() {
+  const old = tiles.querySelector('[aria-pressed="true"]')
+  if (old?.value === category.value) return
+  const chosen = tiles.children[category.selectedIndex]
+  old?.setAttribute('aria-pressed','false')
+  if (!chosen) return
+  chosen.setAttribute('aria-pressed','true')
+  const x = chosen.offsetLeft
+  if (x < tiles.scrollLeft || x + chosen.offsetWidth > tiles.scrollLeft + tiles.clientWidth)
+    tiles.scrollLeft = x - (tiles.clientWidth - chosen.offsetWidth)/2
+}
+function categoryTile(group) {
+  const tile = document.createElement('button')
+  tile.value = group.key
+  tile.setAttribute('aria-pressed','false')
+  tile.title = group.name+' · '+group.count+' видео'
+  const icon = document.createElement('span')
+  icon.className = 'tileIcon'
+  icon.setAttribute('aria-hidden','true')
+  if (group.key) {
+    icon.textContent = group.name.slice(0,1).toUpperCase()
+    const hue = [...group.key].reduce((n,c) => (n*31+c.codePointAt(0))%360,0)
+    tile.style.setProperty('--tone',hue)
+  }
+  tile.append(icon)
+  if (group.cover) {
+    const img = new Image()
+    img.alt = ''
+    img.loading = 'lazy'
+    img.onerror = () => img.remove()
+    img.src = media(group.cover)+'&cover=1'
+    tile.append(img)
+  }
+  const name = document.createElement('strong')
+  name.textContent = group.name
+  const count = document.createElement('small')
+  count.textContent = group.count+' видео'
+  tile.append(name,count)
+  tile.onclick = () => {
+    category.value = group.key
+    render()
+  }
+  return tile
+}
+
 function updateCategories() {
   const previous = category.value
+  const groups = categoryGroups(items)
   category.length = 1
-  const names = new Map()
-  for (const item of items) if (item.category) names.set(item.category.toLowerCase(),item.category)
-  for (const key of [...names.keys()].sort((a,b) => a.localeCompare(b,'ru')))
-    category.add(new Option(names.get(key),key))
-  if (names.has(previous)) category.value = previous
+  for (const group of groups.slice(1)) category.add(new Option(group.name,group.key))
+  category.value = groups.some(group => group.key === previous) ? previous : ''
+  $('#categoryRail').hidden = !items.length
+  tiles.replaceChildren(...groups.map(categoryTile))
+  syncTile()
+  scrollControls()
 }
 
 async function load() {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {catalog,recommend,matchesVideo} from './catalog.js'
+import {catalog,recommend,matchesVideo,categoryGroups} from './catalog.js'
 
 const items = catalog([
   'v/Море/За_городом.MP4','v/Море/За_городом.webp','v/Море/Закат.webm',
@@ -35,4 +35,14 @@ test('actor and category search, case insensitive ranking and separate namespace
     const list = [{key:'a',album:'B',tags:['драма']},{key:'b',album:'C',...match},film]
     assert.equal(recommend(list,['x'])[0].key,'b')
   }
+})
+
+test('category tiles group mixed case, count all videos and choose a cover', () => {
+  const cover = {category:'море',key:'trip',cover:true}
+  assert.deepEqual(categoryGroups([{category:'Море'},cover,{category:'Дом'},{}]),[
+    {key:'',name:'Все',count:4},
+    {key:'дом',name:'Дом',count:1},
+    {key:'море',name:'Море',count:2,cover},
+    {key:'*',name:'Без категории',count:1}
+  ])
 })
