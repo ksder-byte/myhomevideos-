@@ -3,62 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyHomeVideo</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0 auto;background:#101114;color:#f6f7fa;font:16px system-ui,sans-serif;max-width:1560px;padding:0 5% 60px}
-header,nav,.row,.brand{display:flex;align-items:center;gap:12px}
-header,.row{justify-content:space-between}
-header{padding:24px 0 32px}
-.brand{font-size:21px;font-weight:800;letter-spacing:-.9px}
-.logo{display:grid;place-items:center;background:#c1fa78;color:#101114;width:36px;height:32px;border-radius:11px;font-size:16px}
-input,button,select{font:inherit;color:inherit;border:0;border-radius:30px;background:#23252b;padding:11px 18px}
-input{width:min(38vw,400px)}
-button,select{cursor:pointer}
-button:hover,select:hover{background:#363943}
-.active,.active:hover{background:#c1fa78;color:#101114;font-weight:650}
-nav{overflow:auto;white-space:nowrap;gap:7px}
-h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:32px 0 22px}
-select{max-width:36%;font-size:14px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:30px 20px}
-.card,.card:hover{padding:0;text-align:left;background:none;border-radius:15px;min-width:0}
-.art{display:grid;place-items:center;position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:16px;background:radial-gradient(ellipse at 70% 120%,hsl(var(--h) 84% 66%),transparent 65%),linear-gradient(140deg,#171927,hsl(var(--h) 47% 32%))}
-img{position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .35s}
-.card:hover img{transform:scale(1.05)}
-.play{position:relative;display:grid;place-items:center;width:48px;height:48px;padding-left:3px;border-radius:50%;background:#10111485;backdrop-filter:blur(8px)}
-.card:hover .play{color:#111;background:#c1fa78}
-b,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-b{margin:12px 0 5px;font-size:18px}
-small,p{color:#aaadb9}
-#state{padding:10vh 20px;text-align:center;border-radius:24px;background:linear-gradient(120deg,#1f2826,#20212c)}
-#state .logo{margin:auto;width:64px;height:52px;font-size:23px;border-radius:18px}
-dialog{background:#17181c;color:inherit;border:0;width:min(960px,96%);padding:16px;border-radius:20px}
-dialog::backdrop{background:#000c}
-video{width:100%;max-height:70vh;background:black;border-radius:10px}
-h2{overflow-wrap:anywhere;font-size:20px}
-@media(max-width:620px){header{align-items:stretch;flex-direction:column;padding-bottom:18px}input{width:100%}nav button{font-size:14px;padding:10px 13px}}
-dialog{max-height:92dvh}
-video{max-height:54vh}
-#discussion{border-top:1px solid #34363e;padding:12px 0}
-#discussion input,textarea{width:100%;margin-bottom:8px;background:#23252b;border:1px solid #41434b;border-radius:12px;color:inherit;padding:12px;font:inherit;resize:vertical}
-article{border-top:1px solid #34363e;padding:15px 0;overflow-wrap:anywhere}
-article p{white-space:pre-wrap;color:#eee;margin:6px 0}
-article small{white-space:normal}
-button:disabled{opacity:.55}
-#tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-#tags button{color:#c1fa78;overflow-wrap:anywhere;max-width:100%}
-#profile{margin:18px 0;color:#aab1bf;font-size:14px}
-#profile button{padding:7px 12px;color:#c1fa78}
-#profile p{max-width:740px;line-height:1.55}
-</style>
-<header><div class="brand"><span class="logo">▶</span>MyHomeVideo</div>
-<input type="search" placeholder="Поиск по видео и альбомам" aria-label="Поиск" id="search"></header>
-<nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
-<main>
-<details id="profile"><summary style="cursor:pointer">Персонализация ленты</summary>
+<link rel="stylesheet" href="/theme.css">
+<header><div class="top"><a href="/" class="brand" aria-label="MyHomeVideo"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true"><path fill="#ff9900" d="M2 13 18 1l16 12v15q0 3-3 3H5q-3 0-3-3Z"/><path d="M14 11v14l12-7Z"/></svg>MyHome<span>Video</span></a>
+<form id="find" role="search"><input type="search" placeholder="Поиск видео, альбомов и тегов" aria-label="Поиск" id="search">
+<button class="active" aria-label="Найти"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button></form>
+<a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a></div></header>
+<div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
+<details id="profile"><summary>Настройки ленты</summary>
 <p>С вашего согласия сайт создаст отпечаток из языка, часового пояса, размера экрана и числа логических ядер. Отпечаток и история до 100 видео останутся в этом браузере. Если параметры изменятся, профиль может смениться. Отключение удалит сохранённые профили и историю. Без согласия история доступна до перезагрузки страницы.</p>
 <button id="consent">Согласен, включить</button> <button id="forget">Отключить и очистить</button>
-<span id="profileState" role="status"></span></details>
-<div class="row"><h1>Рекомендации</h1><select aria-label="Альбом"><option value="">Все альбомы</option></select></div>
+<span id="profileState" role="status"></span></details></div>
+<main><div class="row"><h1>Рекомендации</h1><select aria-label="Альбом"><option value="">Все альбомы</option></select></div>
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>
 </main>

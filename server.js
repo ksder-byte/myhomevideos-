@@ -13,6 +13,7 @@ if (!['localhost','127.0.0.1','::1'].includes(HOST) && !SITE_PASSWORD)
 const client = new S3Client({endpoint:S3_ENDPOINT || undefined,
   forcePathStyle:S3_FORCE_PATH_STYLE === 'true'})
 const files = new Map([['/', 'index.html'], ['/catalog.js','catalog.js'], ['/app.js','app.js']])
+files.set('/theme.css','theme.css')
 files.set('/admin','admin.html')
 files.set('/discussion.js','discussion.js')
 const digest = value => createHash('sha256').update(value).digest()
@@ -55,7 +56,7 @@ createServer(async (req,res) => {
     if (pathname === '/api/comments' || pathname === '/api/moderation')
       return await handleComments(req,urlObject,send)
     if (files.has(pathname)) return send(200,await readFile(new URL(files.get(pathname),import.meta.url)),
-      files.get(pathname).endsWith('.html') ? 'text/html' : 'text/javascript')
+      pathname === '/theme.css' ? 'text/css' : files.get(pathname).endsWith('.html') ? 'text/html' : 'text/javascript')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
     if (pathname === '/api/feed') {
       const tags = handleComments.tags?.() || new Map()

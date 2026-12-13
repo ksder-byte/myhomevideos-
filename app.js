@@ -84,10 +84,12 @@ function card(item) {
   button.innerHTML = '<span class="art"><span class="play">▶</span></span><b></b><small></small>'
   const art = button.firstChild
   art.style.setProperty('--h',[...item.key].reduce((n,c) => (n*31+c.codePointAt(0))%360,0))
+  if (recent.includes(item.key)) art.classList.add('watched')
   function image(src) {
     const img = new Image()
     img.loading = 'lazy'
     img.alt = ''
+    img.onload = () => art.classList.add('covered')
     img.onerror = () => img.remove()
     img.src = src
     art.prepend(img)
@@ -135,6 +137,11 @@ async function load() {
     search.oninput = album.onchange = render
     render()
   } catch { status('Не удалось получить видео. Проверьте соединение.') }
+}
+$('#find').onsubmit = event => {
+  event.preventDefault()
+  if (items.length) render()
+  search.blur()
 }
 $('#retry').onclick = load
 load()
