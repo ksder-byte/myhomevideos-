@@ -6,6 +6,32 @@ const grid = $('#grid'), search = $('#search'), album = $('select')
 const modal = $('dialog'), player = $('video')
 const tabs = [...document.querySelectorAll('nav button')]
 let items = [], mode = 0, recent = [], selected
+const remote = $('#remote')
+remote.checked = false
+let remoteOrder, controller
+async function updateRecommendations() {
+  controller?.abort()
+  remoteOrder = null
+  $('#remoteState').textContent = ''
+  if (items.length) render()
+  if (!remote.checked || !recent.length || !items.length) return
+  const request = new AbortController()
+  controller = request
+  try {
+    const response = await fetch('/api/recommendations?limit=100',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({history:recent}),signal:request.signal,redirect:'error'
+    })
+    if (!response.ok) throw Error()
+    const result = await response.json()
+    if (request.signal.aborted) return
+    remoteOrder = new Map(result.items.map((item,i) => [item.key,i]))
+    render()
+  } catch {
+    if (!request.signal.aborted) $('#remoteState').textContent = 'Сервер недоступен. Подбор выполняется в браузере.'
+  }
+}
+remote.onchange = updateRecommendations
 let profileKey = null
 const profileState = $('#profileState')
 let consentVersion = 0
@@ -27,13 +53,14 @@ async function enable() {
     profileKey = key
     profileState.textContent = 'Включено'
     $('#consent').hidden = true
-    if (items.length) render()
+    updateRecommendations()
   } catch { profileState.textContent = 'Требуются HTTPS или localhost и доступ к хранилищу браузера.' }
 }
 $('#consent').onclick = enable
 $('#forget').onclick = () => {
   consentVersion++
   recent = []
+  remote.checked = false
   profileKey = null
   $('#consent').hidden = false
   try {
@@ -41,7 +68,7 @@ $('#forget').onclick = () => {
       if (key.startsWith('mhv-profile-') || ['mhv-salt','mhv-history'].includes(key)) localStorage.removeItem(key)
     profileState.textContent = 'Отключено'
   } catch { profileState.textContent = 'Не удалось очистить хранилище' }
-  if (items.length) render()
+  updateRecommendations()
 }
 try { if (localStorage.getItem('mhv-salt')) enable() } catch {}
 
@@ -75,7 +102,7 @@ modal.onclose = () => {
   selected = null
   player.removeAttribute('src')
   player.load()
-  render()
+  updateRecommendations()
 }
 
 function card(item) {
@@ -110,8 +137,14 @@ function status(message) {
 function render() {
   $('h1').textContent = ['Рекомендации','Новые видео','История просмотров'][mode]
   const byKey = new Map(items.map(item => [item.key,item]))
-  const list = mode === 0 ? recommend(items,recent) : mode === 1 ? items :
-    recent.map(key => byKey.get(key)).filter(Boolean)
+  let list = items
+  if (mode === 2) list = recent.map(key => byKey.get(key)).filter(Boolean)
+  if (mode === 0 && remoteOrder) {
+    const top = [...remoteOrder.keys()].map(key => byKey.get(key)).filter(Boolean)
+    const rest = top.length === items.length ? [] :
+      recommend(items,recent).filter(item => !remoteOrder.has(item.key))
+    list = top.concat(rest)
+  } else if (mode === 0 && recent.length) list = recommend(items,recent)
   const query = search.value.trim().toLowerCase()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
     (query.startsWith('#') ? item.tags.includes(query.slice(1)) : (item.title+' '+item.album+' '+item.tags.join(' ')).toLowerCase().includes(query)))
@@ -124,9 +157,14 @@ async function load() {
   $('#retry').hidden = true
   $('#state p').textContent = 'Загружаем видео…'
   try {
-    const response = await fetch('/api/feed')
-    if (!response.ok) return status(await response.text())
-    items = await response.json()
+    const first = await fetch('/api/recommendations?limit=100').catch(() => null)
+    const page = first?.ok ? await first.json() : null
+    if (page && page.nextOffset === null) items = page.items
+    else {
+      const response = await fetch('/api/feed')
+      if (!response.ok) return status(await response.text())
+      items = await response.json()
+    }
     album.length = 1
     for (const name of new Set(items.map(item => item.album))) album.add(new Option(name,name))
     tabs.forEach((tab,i) => tab.onclick = () => {
@@ -135,7 +173,7 @@ async function load() {
       render()
     })
     search.oninput = album.onchange = render
-    render()
+    updateRecommendations()
   } catch { status('Не удалось получить видео. Проверьте соединение.') }
 }
 $('#find').onsubmit = event => {

@@ -10,9 +10,11 @@
 <a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a></div></header>
 <div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
 <details id="profile"><summary>Настройки ленты</summary>
-<p>С вашего согласия сайт создаст отпечаток из языка, часового пояса, размера экрана и числа логических ядер. Отпечаток и история до 100 видео останутся в этом браузере. Если параметры изменятся, профиль может смениться. Отключение удалит сохранённые профили и историю. Без согласия история доступна до перезагрузки страницы.</p>
+<p>С вашего согласия сайт создаст отпечаток из языка, часового пояса, размера экрана и числа логических ядер. Отпечаток остаётся в браузере. История до 100 видео по умолчанию хранится только здесь. Если параметры изменятся, профиль может смениться. Отключение удалит сохранённые профили и историю. Без согласия история доступна до перезагрузки страницы.</p>
 <button id="consent">Согласен, включить</button> <button id="forget">Отключить и очистить</button>
-<span id="profileState" role="status"></span></details></div>
+<span id="profileState" role="status"></span>
+<p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
+<span id="remoteState" role="status"></span></details></div>
 <main><div class="row"><h1>Рекомендации</h1><select aria-label="Альбом"><option value="">Все альбомы</option></select></div>
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>

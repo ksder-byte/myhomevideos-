@@ -1,3 +1,4 @@
+import {recommendations} from './recommendations.js'
 import {comments} from './comments.js'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -37,6 +38,12 @@ function library() {
 }
 
 const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
+async function feed() {
+  const {items} = await library()
+  const tags = handleComments.tags?.() || new Map()
+  return items.map(item => ({...item,tags:tags.get(item.key) || [],cover:!!item.cover}))
+}
+
 createServer(async (req,res) => {
   res.setHeader('Cache-Control','private, no-store')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -57,11 +64,13 @@ createServer(async (req,res) => {
       return await handleComments(req,urlObject,send)
     if (files.has(pathname)) return send(200,await readFile(new URL(files.get(pathname),import.meta.url)),
       pathname === '/theme.css' ? 'text/css' : files.get(pathname).endsWith('.html') ? 'text/html' : 'text/javascript')
+    if (!Bucket && pathname === '/api/recommendations')
+      return send(503,JSON.stringify({error:'Укажите S3_BUCKET в .env и перезапустите сервер.'}),'application/json')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
-    if (pathname === '/api/feed') {
-      const tags = handleComments.tags?.() || new Map()
-      return send(200,JSON.stringify((await library()).items.map(item => ({...item,tags:tags.get(item.key) || [],cover:!!item.cover}))),'application/json')
-    }
+    if (pathname === '/api/recommendations')
+      return await recommendations(req,searchParams,send,feed)
+    if (pathname === '/api/feed')
+      return send(200,JSON.stringify(await feed()),'application/json')
     if (pathname === '/media') {
       const item = (await library()).byKey.get(searchParams.get('key'))
       const Key = searchParams.has('cover') ? item?.cover : item?.key
