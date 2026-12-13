@@ -1,3 +1,4 @@
+import {comments} from './comments.js'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {createHash, timingSafeEqual} from 'node:crypto'
@@ -12,6 +13,8 @@ if (!['localhost','127.0.0.1','::1'].includes(HOST) && !SITE_PASSWORD)
 const client = new S3Client({endpoint:S3_ENDPOINT || undefined,
   forcePathStyle:S3_FORCE_PATH_STYLE === 'true'})
 const files = new Map([['/', 'index.html'], ['/catalog.js','catalog.js'], ['/app.js','app.js']])
+files.set('/admin','admin.html')
+files.set('/discussion.js','discussion.js')
 const digest = value => createHash('sha256').update(value).digest()
 const auth = digest('Basic ' + Buffer.from('home:' + SITE_PASSWORD).toString('base64'))
 
@@ -32,11 +35,12 @@ function library() {
   return pending
 }
 
+const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
 createServer(async (req,res) => {
   res.setHeader('Cache-Control','private, no-store')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Content-Type-Options','nosniff')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; media-src https: http:; img-src https: http:; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; media-src https: http:; img-src https: http:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self'")
   const send = (status,body,type='text/plain') => {
     res.writeHead(status, {'Content-Type':type+'; charset=utf-8'})
     res.end(body)
@@ -46,12 +50,17 @@ createServer(async (req,res) => {
       res.setHeader('WWW-Authenticate','Basic realm="MyHomeVideo"')
       return send(401,'Требуется вход')
     }
-    const {pathname,searchParams} = new URL(req.url,'http://localhost')
+    const urlObject = new URL(req.url,'http://localhost')
+    const {pathname,searchParams} = urlObject
+    if (pathname === '/api/comments' || pathname === '/api/moderation')
+      return await handleComments(req,urlObject,send)
     if (files.has(pathname)) return send(200,await readFile(new URL(files.get(pathname),import.meta.url)),
-      pathname === '/' ? 'text/html' : 'text/javascript')
+      files.get(pathname).endsWith('.html') ? 'text/html' : 'text/javascript')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
-    if (pathname === '/api/feed')
-      return send(200,JSON.stringify((await library()).items.map(item => ({...item,cover:!!item.cover}))),'application/json')
+    if (pathname === '/api/feed') {
+      const tags = handleComments.tags?.() || new Map()
+      return send(200,JSON.stringify((await library()).items.map(item => ({...item,tags:tags.get(item.key) || [],cover:!!item.cover}))),'application/json')
+    }
     if (pathname === '/media') {
       const item = (await library()).byKey.get(searchParams.get('key'))
       const Key = searchParams.has('cover') ? item?.cover : item?.key
@@ -64,6 +73,6 @@ createServer(async (req,res) => {
     send(404,'Не найдено')
   } catch (error) {
     console.error(error.name, error.$metadata?.httpStatusCode)
-    send(502,'Не удалось загрузить каталог. Проверьте регион и права доступа к S3.')
+    send(502,'Ошибка сервера. Проверьте доступ к S3 и базе комментариев.')
   }
 }).listen(Number(PORT),HOST,() => console.log('MyHomeVideo',HOST,PORT))

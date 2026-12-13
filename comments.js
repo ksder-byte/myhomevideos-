@@ -1,0 +1,115 @@
+import {DatabaseSync} from 'node:sqlite'
+import {createHash,timingSafeEqual} from 'node:crypto'
+
+const hash = value => createHash('sha256').update(value).digest()
+const valid = (value,max) => typeof value === 'string' && value.trim() && value.length <= max && !value.includes('\0')
+
+export function comments(path, password, library) {
+  if (!password || password.length < 16)
+    return (req,url,send) => send(503,JSON.stringify('Комментарии отключены. Настройте ADMIN_PASSWORD.'),'application/json')
+  const db = new DatabaseSync(path)
+  db.exec(`CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, video TEXT NOT NULL, label TEXT NOT NULL,
+    approved INTEGER NOT NULL DEFAULT 0, UNIQUE(video,label)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS tag_status ON tags(approved,id);
+  CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, video TEXT NOT NULL,
+    author TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL,
+    approved INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS video_comments ON comments(video,approved,id);
+  CREATE INDEX IF NOT EXISTS moderation ON comments(approved,id);`)
+  const insert = db.prepare('INSERT INTO comments(video,author,body,created) VALUES(?,?,?,?)')
+  const visible = db.prepare('SELECT id,author,body,created FROM comments WHERE video=? AND approved=1 AND id<? ORDER BY id DESC LIMIT 50')
+  const queue = db.prepare('SELECT * FROM comments WHERE approved=? AND id<? ORDER BY id DESC LIMIT 50')
+  const approve = db.prepare('UPDATE comments SET approved=1 WHERE id=? AND approved=0')
+  const remove = db.prepare('DELETE FROM comments WHERE id=?')
+  const tags = db.prepare('SELECT video,label FROM tags WHERE approved=1 ORDER BY id')
+  const tagQueue = db.prepare('SELECT * FROM tags WHERE approved=? AND id<? ORDER BY id DESC LIMIT 50')
+  const suggest = db.prepare('INSERT OR IGNORE INTO tags(video,label) VALUES(?,?)')
+  const publish = db.prepare('INSERT INTO tags(video,label,approved) VALUES(?,?,1) ON CONFLICT(video,label) DO UPDATE SET approved=1')
+  const acceptTag = db.prepare('UPDATE tags SET approved=1 WHERE id=? AND approved=0')
+  const removeTag = db.prepare('DELETE FROM tags WHERE id=?')
+  const limits = new Map()
+  function limited(key, max) {
+    const now = Date.now()
+    if (limits.size > 5000) {
+      for (const [k,v] of limits) if (now >= v.until) limits.delete(k)
+      if (limits.size > 5000 && !limits.has(key)) return true
+    }
+    let entry = limits.get(key)
+    if (!entry || now >= entry.until) {
+      entry = {count:0,until:now+60000}
+      limits.set(key,entry)
+    }
+    return ++entry.count > max
+  }
+
+  async function handle(req,url,send) {
+    const reply = (code,data) => send(code,JSON.stringify(data),'application/json')
+    const admin = url.pathname === '/api/moderation'
+    const tagMode = url.searchParams.get('type') === 'tags'
+    const ip = req.socket.remoteAddress
+    if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')
+      return reply(403,'Запрос отклонён')
+    if (admin && !timingSafeEqual(hash(password),hash(req.headers['x-admin-password'] || ''))) {
+      if (limited('login'+ip,8)) return reply(429,'Повторите через минуту')
+      return reply(403,'Неверный пароль')
+    }
+    const key = url.searchParams.get('key')
+    if (!admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
+    if (req.method === 'GET') {
+      const before = Number(url.searchParams.get('before') ?? Number.MAX_SAFE_INTEGER)
+      if (!Number.isSafeInteger(before) || before < 1) return reply(400,'Некорректная страница')
+      if (admin && tagMode) return reply(200,tagQueue.all(Number(url.searchParams.get('published') === '1'),before))
+      return reply(200,admin ? queue.all(Number(url.searchParams.get('published') === '1'),before)
+        : visible.all(key,before))
+    }
+    if (req.method !== 'POST') return reply(405,'Метод не поддерживается')
+    if (req.headers['content-type'] !== 'application/json' || req.headers['x-mhv'] !== '1')
+      return reply(415,'Требуется JSON')
+    if (!admin && limited('post'+ip,10)) return reply(429,'Повторите через минуту')
+    let size = 0, chunks = [], data
+    for await (const chunk of req.iterator({destroyOnReturn:false})) {
+      size += chunk.length
+      if (size > 16384) {
+        req.resume()
+        return reply(413,'Слишком большой запрос')
+      }
+      chunks.push(chunk)
+    }
+    try { data = JSON.parse(Buffer.concat(chunks).toString()) } catch {}
+    if (!data || typeof data !== 'object') return reply(400,'Некорректные данные')
+    if (tagMode && (!admin || data.action === 'add')) {
+      if (admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
+      if (!valid(data.label,40)) return reply(400,'Введите тег до 40 символов')
+      const label = data.label.normalize('NFC').trim().replace(/^#/,'').toLowerCase()
+      if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u.test(label)) return reply(400,'Допустимы буквы, цифры, пробел, дефис и подчёркивание')
+      const result = (admin ? publish : suggest).run(key,label)
+      if (!result.changes) return reply(409,'Такой тег уже предложен или опубликован')
+      return reply(201,admin ? 'Тег опубликован' : 'Тег отправлен на модерацию')
+    }
+    if (admin) {
+      const {id,action} = data
+      if (!Number.isSafeInteger(id) || id < 1 || !['approve','delete'].includes(action))
+        return reply(400,'Некорректная операция')
+      const statement = tagMode ? (action === 'approve' ? acceptTag : removeTag)
+        : (action === 'approve' ? approve : remove)
+      const result = statement.run(id)
+      return result.changes ? reply(200,'Готово') : reply(404,'Запись уже обработана')
+    }
+    if (!valid(data.author,60) || !valid(data.body,2000)) return reply(400,'Проверьте имя и текст комментария')
+    insert.run(key,data.author.trim(),data.body.trim(),Date.now())
+    reply(201,'Комментарий отправлен на модерацию')
+  }
+  handle.tags = () => {
+    const index = new Map()
+    for (const {video,label} of tags.iterate()) {
+      if (!index.has(video)) index.set(video,[])
+      index.get(video).push(label)
+    }
+    return index
+  }
+  return handle
+}

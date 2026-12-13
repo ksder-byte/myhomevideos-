@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Модерация · MyHomeVideo</title>
+<style>
+body{max-width:820px;margin:6vh auto;background:#101114;color:#f6f7fa;font:16px system-ui;padding:0 5%}
+a{color:#c1fa78;text-decoration:none;font-weight:bold}
+h1{font-size:clamp(26px,5vw,36px);letter-spacing:-1px}
+button,input{background:#282a31;color:inherit;padding:12px 18px;font:inherit;border:0;border-radius:24px;max-width:100%;box-sizing:border-box;margin:4px 4px 4px 0}
+button{cursor:pointer}
+.active{background:#c1fa78;color:#101114}
+button:hover{filter:brightness(1.2)}
+article{background:#1b1d22;border-radius:18px;padding:20px;margin:16px 0;overflow-wrap:anywhere}
+small,#notice{color:#b4bac8}
+article p{white-space:pre-wrap;line-height:1.55}
+.delete{color:#ffabab}
+</style>
+<a href="/">← MyHomeVideo</a>
+<h1>Модерация</h1>
+<form id="login"><input type="password" placeholder="Пароль администратора" aria-label="Пароль администратора" autocomplete="current-password" required><button class="active">Войти</button></form>
+<nav hidden><button id="kind">К тегам →</button><button class="active" id="pending">На проверке</button><button id="published">Опубликованные</button><button id="logout">Выйти</button></nav>
+<form hidden id="direct"><select aria-label="Видео" required style="width:100%;padding:12px;border-radius:12px;background:#282a31;color:white;font:inherit"></select>
+<input required maxlength="40" placeholder="Новый тег" aria-label="Новый тег"><button>Опубликовать тег</button></form>
+<p id="notice" role="status"></p><div id="entries"></div>
+<button id="more" hidden>Показать ещё</button>
+<script type="module" src="/discussion.js"></script>
+</html>

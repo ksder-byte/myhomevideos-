@@ -1,3 +1,4 @@
+import {discussion} from './discussion.js'
 import {recommend} from './catalog.js'
 
 const $ = selector => document.querySelector(selector)
@@ -5,10 +6,44 @@ const grid = $('#grid'), search = $('#search'), album = $('select')
 const modal = $('dialog'), player = $('video')
 const tabs = [...document.querySelectorAll('nav button')]
 let items = [], mode = 0, recent = [], selected
-try {
-  const saved = JSON.parse(localStorage.getItem('mhv-history'))
-  if (Array.isArray(saved)) recent = saved.slice(0,100)
-} catch {}
+let profileKey = null
+const profileState = $('#profileState')
+let consentVersion = 0
+async function enable() {
+  const version = ++consentVersion
+  try {
+    if (!crypto.subtle) throw Error()
+    const salt = localStorage.getItem('mhv-salt') || crypto.randomUUID()
+    const traits = [salt,navigator.language,Intl.DateTimeFormat().resolvedOptions().timeZone,
+      screen.width,screen.height,navigator.hardwareConcurrency]
+    const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(traits)))
+    if (version !== consentVersion) return
+    const key = 'mhv-profile-'+Array.from(new Uint8Array(digest)).join('-')
+    const saved = JSON.parse(localStorage.getItem(key) || localStorage.getItem('mhv-history') || '[]')
+    if (Array.isArray(saved)) recent = [...new Set([...recent,...saved])].slice(0,100)
+    localStorage.setItem('mhv-salt',salt)
+    localStorage.setItem(key,JSON.stringify(recent))
+    localStorage.removeItem('mhv-history')
+    profileKey = key
+    profileState.textContent = 'Включено'
+    $('#consent').hidden = true
+    if (items.length) render()
+  } catch { profileState.textContent = 'Требуются HTTPS или localhost и доступ к хранилищу браузера.' }
+}
+$('#consent').onclick = enable
+$('#forget').onclick = () => {
+  consentVersion++
+  recent = []
+  profileKey = null
+  $('#consent').hidden = false
+  try {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('mhv-profile-') || ['mhv-salt','mhv-history'].includes(key)) localStorage.removeItem(key)
+    profileState.textContent = 'Отключено'
+  } catch { profileState.textContent = 'Не удалось очистить хранилище' }
+  if (items.length) render()
+}
+try { if (localStorage.getItem('mhv-salt')) enable() } catch {}
 
 const media = item => '/media?key=' + encodeURIComponent(item.key)
 function openVideo(item) {
@@ -17,18 +52,26 @@ function openVideo(item) {
   $('#error').textContent = ''
   player.src = media(item)
   modal.showModal()
+  modal.scrollTop = 0
+  discussion(item.key,item.tags,tag => {
+    search.value = '#'+tag
+    album.value = ''
+    tabs[0].click()
+    modal.close()
+  })
   player.play().catch(() => {})
 }
 player.onplaying = () => {
   if (!selected) return
   recent = [selected.key,...recent.filter(key => key !== selected.key)].slice(0,100)
-  try { localStorage.setItem('mhv-history',JSON.stringify(recent)) } catch {}
+  try { if (profileKey) localStorage.setItem(profileKey,JSON.stringify(recent)) } catch {}
 }
 player.onerror = () => {
   $('#error').textContent = 'Не удалось воспроизвести видео. Проверьте формат файла и доступ к S3.'
 }
 $('#close').onclick = () => modal.close()
 modal.onclose = () => {
+  discussion(null)
   selected = null
   player.removeAttribute('src')
   player.load()
@@ -69,7 +112,7 @@ function render() {
     recent.map(key => byKey.get(key)).filter(Boolean)
   const query = search.value.trim().toLowerCase()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
-    (item.title+' '+item.album).toLowerCase().includes(query))
+    (query.startsWith('#') ? item.tags.includes(query.slice(1)) : (item.title+' '+item.album+' '+item.tags.join(' ')).toLowerCase().includes(query)))
   grid.replaceChildren(...matches.map(card))
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')

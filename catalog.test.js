@@ -19,3 +19,8 @@ test('newest first on first visit', () => {
 test('prefer unwatched videos from recently watched albums', () => {
   assert.deepEqual(recommend(items,[items[2].key]),[items[1],items[0],items[2]])
 })
+
+test('shared tags can outrank a newer video', () => {
+  const tagged = items.map((item,i) => ({...item,album:String(i),tags:i?['travel']:[]}))
+  assert.deepEqual(recommend(tagged,[tagged[2].key]),[tagged[1],tagged[0],tagged[2]])
+})

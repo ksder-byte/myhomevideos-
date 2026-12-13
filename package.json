@@ -2,7 +2,7 @@
   "name": "myhomevideo",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22"},
+  "engines": {"node": ">=22.13.0"},
   "scripts": {"start": "node --env-file-if-exists=.env server.js", "test": "node --test"},
   "dependencies": {
     "@aws-sdk/client-s3": "^3.800.0",
