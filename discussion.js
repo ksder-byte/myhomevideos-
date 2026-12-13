@@ -11,19 +11,85 @@ function syncKind() {
     kindField.value === 'category' ? 'Название категории' : 'Название тега'
 }
 kindField.onchange = syncKind
-let password = '', published = false, video, generation = 0, cursor
+let published = false, video, generation = 0, cursor
 
-async function request(data, before, tagKey, ownerPassword) {
-  const url = new URL(login || ownerPassword !== undefined ? '/api/moderation' : '/api/comments',location.origin)
+let authenticated = false
+let authVersion = 0
+let changingAuth = false
+function setAuth(value) {
+  authenticated = value
+  $('#logout').hidden = !value
+  if (login) {
+    login.hidden = value
+    $('nav').hidden = !value
+    if (!value) {
+      tagMode = false
+      direct.hidden = true
+      direct.reset()
+      syncKind()
+      $('#kind').textContent = 'К тегам →'
+      list.replaceChildren()
+      more.hidden = true
+    }
+  } else {
+    const input = $('#editPassword')
+    input.hidden = input.disabled = value
+    input.required = !value
+    if (value) input.value = ''
+    $('#signedIn').hidden = !value
+    $('#sessionHint').hidden = value
+  }
+}
+
+async function auth(method='GET', secret) {
+  if (changingAuth) {
+    if (method === 'GET') return
+    throw Error('Дождитесь завершения входа или выхода')
+  }
+  changingAuth = method !== 'GET'
+  const version = ++authVersion
+  const headers = {'X-MHV':'1'}
+  if (method === 'POST') headers['X-Admin-Password'] = secret
+  let response, result
+  try {
+    response = await fetch('/api/admin/session',{method,headers,redirect:'error',cache:'no-store'})
+    result = await response.json()
+  } finally {
+    if (method !== 'GET') changingAuth = false
+  }
+  if (version !== authVersion) return
+  if (!response.ok) throw Error(result)
+  const changed = authenticated !== result.authenticated
+  if (login && changed && !result.authenticated) generation++
+  setAuth(result.authenticated)
+  if (login && changed && authenticated) refresh()
+}
+if (typeof window !== 'undefined') {
+  const sync = () => auth().catch(() => {})
+  window.addEventListener('pageshow',sync)
+  window.addEventListener('focus',sync)
+  $('#logout').onclick = async () => {
+    try {
+      await auth('DELETE')
+      if (login) {
+        generation++
+        notice.textContent = 'Вы вышли из аккаунта администратора'
+      }
+    } catch { alert('Не удалось выйти. Проверьте подключение и повторите попытку.') }
+  }
+}
+
+async function request(data, before, tagKey, editing=false) {
+  const url = new URL(login || editing ? '/api/moderation' : '/api/comments',location.origin)
   if (tagMode || tagKey) url.searchParams.set('type','tags')
   if (tagKey) url.searchParams.set('key',tagKey)
   if (login) url.searchParams.set('published',published ? '1' : '0')
   else url.searchParams.set('key',video)
   if (before) url.searchParams.set('before',before)
   const headers = {'X-MHV':'1','Content-Type':'application/json'}
-  if (login || ownerPassword !== undefined) headers['X-Admin-Password'] = ownerPassword ?? password
   const res = await fetch(url,{headers,method:data?'POST':'GET',body:JSON.stringify(data),redirect:'error'})
   const result = await res.json().catch(() => {throw Error('Ошибка сервера')})
+  if (res.status === 403 && (login || editing)) setAuth(false)
   if (!res.ok) throw Error(result)
   return result
 }
@@ -162,9 +228,13 @@ export function discussion(key,item={},filter,onSaved) {
     fields.disabled = true
     result.textContent = 'Сохранение…'
     try {
-      const response = request(changes,null,key,secret.value)
-      secret.value = ''
-      const data = await response
+      if (!authenticated) {
+        const signingIn = auth('POST',secret.value)
+        secret.value = ''
+        await signingIn
+        if (current !== session) return
+      }
+      const data = await request(changes,null,key,true)
       Object.assign(item,data)
       onSaved?.()
       if (current !== session) return
@@ -208,27 +278,15 @@ if (login) {
       if (kindField.value === 'category' && !confirm('Опубликовать категорию? Она заменит предыдущую для этого видео.')) return
       await request({action:'add',kind:kindField.value,label:field.value},null,direct.querySelector('select').value)
       field.value = ''
-      if (tagMode && password) $('#published').click()
+      if (tagMode && authenticated) $('#published').click()
     } catch (error) { notice.textContent = error.message }
   }
-  login.onsubmit = event => {
+  login.onsubmit = async event => {
     event.preventDefault()
-    password = login.querySelector('input').value
+    const signingIn = auth('POST',login.querySelector('input').value)
     login.reset()
-    refresh()
-  }
-  $('#logout').onclick = () => {
-    tagMode = false
-    direct.hidden = true
-    direct.reset()
-    syncKind()
-    $('#kind').textContent = 'К тегам →'
-    password = ''
-    generation++
-    list.replaceChildren()
-    notice.textContent = ''
-    login.hidden = false
-    $('nav').hidden = more.hidden = true
+    try { await signingIn }
+    catch (error) { notice.textContent = error.message }
   }
   for (const id of ['pending','published']) {
     $('#'+id).onclick = () => {

@@ -125,3 +125,9 @@ main>.row{display:block}
 #removeTags button{font-size:14px;padding:5px 10px;color:var(--accent);overflow-wrap:anywhere;max-width:100%}
 #removeTags button:hover{color:#ffaaaa}
 #ownTags p{font-size:14px}
+
+.account{display:flex;align-items:center;gap:12px}
+.account button{font-size:13px;padding:6px 10px}
+#signedIn{color:var(--accent);align-self:center}
+#sessionHint{display:block;margin-top:8px}
+@media(max-width:540px){.account .adminLink span{display:none}.account{gap:7px}}

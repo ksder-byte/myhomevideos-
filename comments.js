@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite'
-import {createHash,timingSafeEqual} from 'node:crypto'
+import {createHash,timingSafeEqual,randomBytes} from 'node:crypto'
 
 const hash = value => createHash('sha256').update(value).digest()
 const valid = (value,max) => typeof value === 'string' && value.trim() && value.length <= max && !value.includes('\0')
@@ -121,16 +121,54 @@ export function comments(path, password, library) {
     return ++entry.count > max
   }
 
-  async function handle(req,url,send) {
+  const sessions = new Map()
+  const lifetime = 86400
+  function active(token) {
+    const expires = sessions.get(token)
+    if (expires > Date.now()) return true
+    sessions.delete(token)
+    return false
+  }
+  async function handle(req,url,send,res) {
     const reply = (code,data) => send(code,JSON.stringify(data),'application/json')
     const admin = url.pathname === '/api/moderation'
     const tagMode = url.searchParams.get('type') === 'tags'
     const ip = req.socket.remoteAddress
     if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')
       return reply(403,'Запрос отклонён')
-    if (admin && !timingSafeEqual(hash(password),hash(req.headers['x-admin-password'] || ''))) {
+    const token = /(?:^|;\s*)mhv_admin=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1]
+    const supplied = req.headers['x-admin-password']
+    const correct = () => timingSafeEqual(hash(password),hash(supplied || ''))
+    function denied() {
       if (limited('login'+ip,8)) return reply(429,'Повторите через минуту')
       return reply(403,'Неверный пароль')
+    }
+    if (url.pathname === '/api/admin/session') {
+      if (req.method === 'GET') return reply(200,{authenticated:active(token)})
+      if (!['POST','DELETE'].includes(req.method)) return reply(405,'Метод не поддерживается')
+      if (req.headers['x-mhv'] !== '1') return reply(403,'Запрос отклонён')
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')
+      function cookie(value,age) {
+        res.setHeader('Set-Cookie','mhv_admin='+value+'; Path=/api; HttpOnly; SameSite=Strict; Max-Age='+age+
+          (local && !req.socket.encrypted ? '' : '; Secure'))
+      }
+      if (req.method === 'DELETE') {
+        sessions.delete(token)
+        cookie('',0)
+        return reply(200,{authenticated:false})
+      }
+      if (!correct()) return denied()
+      sessions.delete(token)
+      for (const [id,expires] of sessions) if (expires <= Date.now()) sessions.delete(id)
+      if (sessions.size >= 256) sessions.delete(sessions.keys().next().value)
+      const id = randomBytes(32).toString('hex')
+      sessions.set(id,Date.now()+lifetime*1000)
+      cookie(id,lifetime)
+      return reply(200,{authenticated:true})
+    }
+    if (admin && !active(token)) {
+      if (supplied === undefined) return reply(403,'Войдите как администратор')
+      if (!correct()) return denied()
     }
     const key = url.searchParams.get('key')
     if (!admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')

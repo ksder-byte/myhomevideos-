@@ -7,7 +7,7 @@
 <header><div class="top"><a href="/" class="brand" aria-label="MyHomeVideo"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true"><path fill="#ff9900" d="M2 13 18 1l16 12v15q0 3-3 3H5q-3 0-3-3Z"/><path d="M14 11v14l12-7Z"/></svg>MyHome<span>Video</span></a>
 <form id="find" role="search"><input type="search" placeholder="Поиск видео, актёров, категорий и тегов" aria-label="Поиск" id="search">
 <button class="active" aria-label="Найти"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button></form>
-<a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a></div></header>
+<div class="account"><a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a><button type="button" id="logout" hidden>Выйти</button></div></div></header>
 <div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
 <details id="profile"><summary>Настройки ленты</summary>
 <p>С вашего согласия сайт создаст отпечаток из языка, часового пояса, размера экрана и числа логических ядер. Отпечаток остаётся в браузере. История до 100 видео по умолчанию хранится только здесь. Если параметры изменятся, профиль может смениться. Отключение удалит сохранённые профили и историю. Без согласия история доступна до перезагрузки страницы.</p>
@@ -37,12 +37,14 @@
 <div id="removeTags"></div>
 <p>Чтобы удалить имя или категорию, очистите соответствующее поле. Правки вступят в силу после сохранения.</p>
 <div class="saveRow">
+<span id="signedIn" hidden>Вход выполнен</span>
 <input id="editPassword" type="password" required autocomplete="off" placeholder="Пароль администратора" aria-label="Пароль администратора">
 <button class="active" type="submit">Сохранить</button>
 <button type="button" id="undoEdit">Отменить правки</button>
 </div>
 </fieldset>
 </form>
+<small id="sessionHint">При сохранении вы войдёте на 24 часа.</small>
 <p id="ownerStatus" role="status"></p>
 </details>
 <h3>Комментарии</h3>

@@ -60,8 +60,8 @@ createServer(async (req,res) => {
     }
     const urlObject = new URL(req.url,'http://localhost')
     const {pathname,searchParams} = urlObject
-    if (pathname === '/api/comments' || pathname === '/api/moderation')
-      return await handleComments(req,urlObject,send)
+    if (pathname === '/api/admin/session' || pathname === '/api/comments' || pathname === '/api/moderation')
+      return await handleComments(req,urlObject,send,res)
     if (files.has(pathname)) return send(200,await readFile(new URL(files.get(pathname),import.meta.url)),
       pathname === '/theme.css' ? 'text/css' : files.get(pathname).endsWith('.html') ? 'text/html' : 'text/javascript')
     if (!Bucket && pathname === '/api/recommendations')
