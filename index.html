@@ -23,7 +23,7 @@
 <div class="row"><h2 id="name"></h2><button aria-label="Закрыть" id="close">✕</button></div><p id="error"></p><section id="discussion">
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
-<details id="owner">
+<details id="owner" hidden>
 <summary>Редактировать актёров, категорию и теги</summary>
 <form id="ownTags">
 <fieldset>
@@ -37,14 +37,11 @@
 <div id="removeTags"></div>
 <p>Чтобы удалить имя или категорию, очистите соответствующее поле. Правки вступят в силу после сохранения.</p>
 <div class="saveRow">
-<span id="signedIn" hidden>Вход выполнен</span>
-<input id="editPassword" type="password" required autocomplete="off" placeholder="Пароль администратора" aria-label="Пароль администратора">
 <button class="active" type="submit">Сохранить</button>
 <button type="button" id="undoEdit">Отменить правки</button>
 </div>
 </fieldset>
 </form>
-<small id="sessionHint">При сохранении вы войдёте на 24 часа.</small>
 <p id="ownerStatus" role="status"></p>
 </details>
 <h3>Комментарии</h3>

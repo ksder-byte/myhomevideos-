@@ -128,6 +128,6 @@ main>.row{display:block}
 
 .account{display:flex;align-items:center;gap:12px}
 .account button{font-size:13px;padding:6px 10px}
-#signedIn{color:var(--accent);align-self:center}
-#sessionHint{display:block;margin-top:8px}
+
+
 @media(max-width:540px){.account .adminLink span{display:none}.account{gap:7px}}

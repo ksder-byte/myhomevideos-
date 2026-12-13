@@ -16,7 +16,10 @@ let published = false, video, generation = 0, cursor
 let authenticated = false
 let authVersion = 0
 let changingAuth = false
-function setAuth(value) {
+let authChannel, expiryTimer
+function setAuth(value,remainingMs) {
+  clearTimeout(expiryTimer)
+  if (value && remainingMs != null) expiryTimer = setTimeout(() => setAuth(false),remainingMs)
   authenticated = value
   $('#logout').hidden = !value
   if (login) {
@@ -32,12 +35,12 @@ function setAuth(value) {
       more.hidden = true
     }
   } else {
-    const input = $('#editPassword')
-    input.hidden = input.disabled = value
-    input.required = !value
-    if (value) input.value = ''
-    $('#signedIn').hidden = !value
-    $('#sessionHint').hidden = value
+    const editor = $('#owner')
+    editor.hidden = !value
+    if (!value) {
+      editor.open = false
+      $('#undoEdit').onclick?.()
+    }
   }
 }
 
@@ -61,11 +64,16 @@ async function auth(method='GET', secret) {
   if (!response.ok) throw Error(result)
   const changed = authenticated !== result.authenticated
   if (login && changed && !result.authenticated) generation++
-  setAuth(result.authenticated)
+  setAuth(result.authenticated === true,result.remainingMs)
+  if (method !== 'GET') authChannel?.postMessage('changed')
   if (login && changed && authenticated) refresh()
 }
 if (typeof window !== 'undefined') {
-  const sync = () => auth().catch(() => {})
+  const sync = () => auth().catch(() => setAuth(false))
+  if ('BroadcastChannel' in window) {
+    authChannel = new BroadcastChannel('mhv-admin')
+    authChannel.onmessage = sync
+  }
   window.addEventListener('pageshow',sync)
   window.addEventListener('focus',sync)
   $('#logout').onclick = async () => {
@@ -186,7 +194,7 @@ export function discussion(key,item={},filter,onSaved) {
   const owner = $('#ownTags')
   const result = $('#ownerStatus')
   const actors = $('#editActors'), category = $('#editCategory'), tags = $('#editTags')
-  const secret = $('#editPassword'), fields = owner.querySelector('fieldset')
+  const fields = owner.querySelector('fieldset')
   const split = field => field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
   const snapshot = () => ({actors:item.actors || [],category:item.category ?? null,tags:item.tags || []})
   function drawTags() {
@@ -211,7 +219,6 @@ export function discussion(key,item={},filter,onSaved) {
     actors.value = data.actors.join(', ')
     category.value = data.category || ''
     tags.value = data.tags.join(', ')
-    secret.value = ''
     result.textContent = ''
     drawTags()
   }
@@ -223,17 +230,12 @@ export function discussion(key,item={},filter,onSaved) {
   owner.oninput = () => { result.textContent = '' }
   owner.onsubmit = async event => {
     event.preventDefault()
+    if (!authenticated) return
     const changes = {action:'edit',before:snapshot(),actors:split(actors),
       category:category.value.trim() || null,tags:split(tags)}
     fields.disabled = true
     result.textContent = 'Сохранение…'
     try {
-      if (!authenticated) {
-        const signingIn = auth('POST',secret.value)
-        secret.value = ''
-        await signingIn
-        if (current !== session) return
-      }
       const data = await request(changes,null,key,true)
       Object.assign(item,data)
       onSaved?.()

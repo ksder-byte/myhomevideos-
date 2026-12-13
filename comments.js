@@ -144,7 +144,8 @@ export function comments(path, password, library) {
       return reply(403,'Неверный пароль')
     }
     if (url.pathname === '/api/admin/session') {
-      if (req.method === 'GET') return reply(200,{authenticated:active(token)})
+      if (req.method === 'GET') return reply(200,{authenticated:active(token),
+        remainingMs:Math.max(0,(sessions.get(token) || 0)-Date.now())})
       if (!['POST','DELETE'].includes(req.method)) return reply(405,'Метод не поддерживается')
       if (req.headers['x-mhv'] !== '1') return reply(403,'Запрос отклонён')
       const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')
@@ -164,7 +165,7 @@ export function comments(path, password, library) {
       const id = randomBytes(32).toString('hex')
       sessions.set(id,Date.now()+lifetime*1000)
       cookie(id,lifetime)
-      return reply(200,{authenticated:true})
+      return reply(200,{authenticated:true,remainingMs:lifetime*1000})
     }
     if (admin && !active(token)) {
       if (supplied === undefined) return reply(403,'Войдите как администратор')
