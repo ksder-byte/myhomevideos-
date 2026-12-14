@@ -1,3 +1,4 @@
+import {cdnBase,cdnUrl} from './cdn.js'
 import {recommendations} from './recommendations.js'
 import {comments} from './comments.js'
 import {createServer} from 'node:http'
@@ -6,6 +7,7 @@ import {S3Client, paginateListObjectsV2, GetObjectCommand} from '@aws-sdk/client
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner'
 import {videoIndex,mediaKey} from './renditions.js'
 
+const cdn = cdnBase(process.env.CDN_BASE_URL)
 const {HOST='127.0.0.1', PORT=3000, S3_BUCKET:Bucket,
   S3_ENDPOINT, S3_FORCE_PATH_STYLE, S3_PREFIX:Prefix=''} = process.env
 const client = new S3Client({endpoint:S3_ENDPOINT || undefined,
@@ -75,7 +77,7 @@ createServer(async (req,res) => {
       const record = (await library()).records.get(searchParams.get('key'))
       const Key = mediaKey(record,searchParams)
       if (Key) {
-        const url = await getSignedUrl(client,new GetObjectCommand({Bucket,Key}),{expiresIn:14400})
+        const url = cdnUrl(cdn,Key) || await getSignedUrl(client,new GetObjectCommand({Bucket,Key}),{expiresIn:14400})
         res.writeHead(307,{Location:url})
         return res.end()
       }
