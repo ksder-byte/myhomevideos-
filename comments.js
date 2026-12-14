@@ -62,6 +62,11 @@ export function comments(path, password, library) {
   const acceptTag = db.prepare('UPDATE tags SET approved=1 WHERE id=? AND approved=0')
   const removeTag = db.prepare('DELETE FROM tags WHERE id=?')
   const publishedRows = db.prepare('SELECT id,kind,label,display FROM tags WHERE video=? AND approved=1 ORDER BY id')
+  db.exec('CREATE TABLE IF NOT EXISTS video_titles (video TEXT PRIMARY KEY, title TEXT NOT NULL) STRICT')
+  const readTitle = db.prepare('SELECT title FROM video_titles WHERE video=?')
+  const putTitle = db.prepare('INSERT INTO video_titles(video,title) VALUES(?,?) ON CONFLICT(video) DO UPDATE SET title=excluded.title')
+  const dropTitle = db.prepare('DELETE FROM video_titles WHERE video=?')
+  const titles = db.prepare('SELECT video,title FROM video_titles')
   function snapshot(rows) {
     const meta = {actors:[],category:null,tags:[]}
     for (const row of rows) {
@@ -71,7 +76,11 @@ export function comments(path, password, library) {
     }
     return meta
   }
-  function edit(key,data,reply) {
+  function edit(key,data,reply,original) {
+    const rename = Object.hasOwn(data,'title')
+    if (rename && (typeof data.title !== 'string' || (data.title !== original &&
+        (data.title.length > 180 || /[\x00-\x1f\x7f]/.test(data.title)))))
+      return reply(400,'Введите название до 180 символов без переносов строк')
     const {actors,category,tags,before} = data
     if (!Array.isArray(actors) || !Array.isArray(tags) || !before ||
         (category !== null && typeof category !== 'string'))
@@ -87,6 +96,7 @@ export function comments(path, password, library) {
     try {
       const rows = publishedRows.all(key)
       const current = snapshot(rows)
+      if (rename) current.title = readTitle.get(key)?.title ?? original
       if (Object.keys(current).some(field => JSON.stringify(current[field]) !== JSON.stringify(before[field]))) {
         db.exec('ROLLBACK')
         return reply(409,'Данные уже изменились. Обновите страницу перед редактированием.')
@@ -99,6 +109,12 @@ export function comments(path, password, library) {
       for (const [kind,labels] of groups)
         for (const [label,display] of labels) publish.run(key,label,kind,display)
       saved = snapshot(publishedRows.all(key))
+      if (rename) {
+        const title = data.title.trim()
+        if (!title || title === original) dropTitle.run(key)
+        else putTitle.run(key,title)
+        saved.title = title || original
+      }
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')
@@ -197,8 +213,9 @@ export function comments(path, password, library) {
     if (!data || typeof data !== 'object') return reply(400,'Некорректные данные')
     if (tagMode && data.action === 'edit') {
       if (!admin) return reply(403,'Только для администратора')
-      if (!(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
-      return edit(key,data,reply)
+      const item = (await library()).byKey.get(key)
+      if (!item) return reply(404,'Видео не найдено')
+      return edit(key,data,reply,item.title)
     }
     if (tagMode && (!admin || data.action === 'add')) {
       if (admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
@@ -249,6 +266,10 @@ export function comments(path, password, library) {
       if (kind === 'actor') item.actors.push(label)
       else if (kind === 'category') item.category = label
       else item.tags.push(label)
+    }
+    for (const {video,title} of titles.iterate()) {
+      if (!index.has(video)) index.set(video,{tags:[],actors:[],category:null})
+      index.get(video).title = title
     }
     return index
   }

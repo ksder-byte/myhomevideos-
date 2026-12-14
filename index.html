@@ -15,7 +15,7 @@
 <span id="profileState" role="status"></span>
 <p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
 <span id="remoteState" role="status"></span></details></div>
-<main>
+<main id="feed">
 <section id="categoryRail" aria-label="Категории видео" hidden>
 <button id="prevCategory" aria-label="Прокрутить категории влево" hidden>‹</button>
 <div id="tiles" role="group" aria-label="Выбор категории"></div>
@@ -25,15 +25,21 @@
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>
 </main>
-<dialog aria-labelledby="name"><video controls playsinline></video>
-<div class="row"><h2 id="name"></h2><button aria-label="Закрыть" id="close">✕</button></div><p id="error"></p><section id="discussion">
+<main id="watch" hidden>
+<section class="viewing">
+<a id="backFeed" href="/">← К ленте</a>
+<video id="player" controls playsinline></video>
+<h1 id="name"></h1><p id="error"></p><section id="discussion">
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
 <details id="owner" hidden>
-<summary>Редактировать актёров, категорию и теги</summary>
+<summary>Редактировать видео</summary>
 <form id="ownTags">
 <fieldset>
 <legend>Редактор администратора</legend>
+<label>Название видео
+<input id="editTitle" maxlength="180" placeholder="Использовать имя файла"></label>
+<small>Очистите поле, чтобы вернуть название из имени файла.</small>
 <label>Актёры
 <textarea id="editActors" rows="2" placeholder="Имена через запятую или с новой строки"></textarea></label>
 <label>Категория
@@ -59,6 +65,8 @@
 <p id="notice" role="status"></p><div id="entries"></div>
 <button id="more" hidden>Показать ещё</button>
 </section>
-</dialog>
+</section>
+<aside><h2>Смотрите также</h2><div id="related"></div><button id="nextRelated" hidden>Показать ещё</button></aside>
+</main>
 <script type="module" src="/app.js"></script>
 </html>

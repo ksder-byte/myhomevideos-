@@ -7,7 +7,7 @@ const author = "<img src=x onerror=alert(1)>"
 const body = "'); DROP TABLE comments; -- <script>alert(1)</script>"
 test('moderation boundaries and literal SQL/HTML round trip', async t => {
   const pw = 'test-password-only'
-  const handle = comments(':memory:',pw,async () => ({byKey:new Map([["a'b",1],['other',1]])}))
+  const handle = comments(':memory:',pw,async () => ({byKey:new Map([["a'b",1],['other',{title:'12345'}]])}))
   const server = createServer((req,res) => handle(req,new URL(req.url,'http://localhost'),
     (status,json) => res.writeHead(status).end(json)))
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
@@ -85,7 +85,7 @@ test('moderation boundaries and literal SQL/HTML round trip', async t => {
 })
 test('metadata editing is authorized, atomic, isolated and rejects stale updates', async t => {
   const pw = 'test-password-only'
-  const handle = comments(':memory:',pw,async () => ({byKey:new Map([["a'b",1],['other',1]])}))
+  const handle = comments(':memory:',pw,async () => ({byKey:new Map([["a'b",1],['other',{title:'12345'}]])}))
   const server = createServer((req,res) => handle(req,new URL(req.url,'http://localhost'),
     (status,json) => res.writeHead(status).end(json)))
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
@@ -121,4 +121,15 @@ test('metadata editing is authorized, atomic, isolated and rejects stale updates
   assert.equal(handle.metadata().has('other'),false)
   assert.equal((await check(queue,200,undefined,pw))[0].label,'pending')
   assert.deepEqual(handle.metadata().get("a'b").actors,["Анна О'Нил"])
+  const empty = {actors:[],tags:[],category:null}
+  const rename = {action:'edit',...empty,before:{...empty,title:'12345'},title:"Лето — O'Neil & друзья"}
+  await check(direct,403,rename)
+  await check(direct,400,{...rename,title:'x'.repeat(181)},pw)
+  const renamed = await check(direct,200,rename,pw)
+  assert.equal(renamed.title,rename.title)
+  assert.equal(handle.metadata().get('other').title,rename.title)
+  await check(direct,409,rename,pw)
+  const reset = await check(direct,200,{...rename,before:renamed,title:''},pw)
+  assert.equal(reset.title,'12345')
+  assert.equal(handle.metadata().has('other'),false)
 })

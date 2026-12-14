@@ -193,10 +193,10 @@ export function discussion(key,item={},filter,onSaved) {
   syncKind()
   const owner = $('#ownTags')
   const result = $('#ownerStatus')
-  const actors = $('#editActors'), category = $('#editCategory'), tags = $('#editTags')
+  const title = $('#editTitle'), actors = $('#editActors'), category = $('#editCategory'), tags = $('#editTags')
   const fields = owner.querySelector('fieldset')
   const split = field => field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
-  const snapshot = () => ({actors:item.actors || [],category:item.category ?? null,tags:item.tags || []})
+  const snapshot = () => ({title:item.title,actors:item.actors || [],category:item.category ?? null,tags:item.tags || []})
   function drawTags() {
     const values = split(tags)
     $('#removeTags').replaceChildren()
@@ -216,6 +216,7 @@ export function discussion(key,item={},filter,onSaved) {
   }
   function restore() {
     const data = snapshot()
+    title.value = data.title || ''
     actors.value = data.actors.join(', ')
     category.value = data.category || ''
     tags.value = data.tags.join(', ')
@@ -231,7 +232,7 @@ export function discussion(key,item={},filter,onSaved) {
   owner.onsubmit = async event => {
     event.preventDefault()
     if (!authenticated) return
-    const changes = {action:'edit',before:snapshot(),actors:split(actors),
+    const changes = {action:'edit',before:snapshot(),title:title.value,actors:split(actors),
       category:category.value.trim() || null,tags:split(tags)}
     fields.disabled = true
     result.textContent = 'Сохранение…'
@@ -269,7 +270,7 @@ if (login) {
       try {
         const response = await fetch('/api/feed')
         if (!response.ok) throw Error('Каталог недоступен')
-        for (const item of await response.json()) select.add(new Option(item.key,item.key))
+        for (const item of await response.json()) select.add(new Option(item.title+' · '+item.key,item.key))
       } catch (error) { notice.textContent = error.message }
     }
   }

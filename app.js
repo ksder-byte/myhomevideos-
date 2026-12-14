@@ -5,7 +5,7 @@ import {recommend,matchesVideo,categoryGroups} from './catalog.js'
 
 const $ = selector => document.querySelector(selector)
 const grid = $('#grid'), search = $('#search'), album = $('#album'), category = $('#category')
-const modal = $('dialog'), player = $('video')
+const watch = $('#watch'), feed = $('#feed'), player = $('#player'), related = $('#related')
 const tabs = [...document.querySelectorAll('nav button')]
 let items = [], mode = 0, recent = [], selected
 const remote = $('#remote')
@@ -79,25 +79,78 @@ const media = item => '/media?key=' + encodeURIComponent(item.key)
 document.addEventListener('visibilitychange',stopPreview)
 window.addEventListener('blur',stopPreview)
 window.addEventListener('pagehide',stopPreview)
-function openVideo(item) {
+const homeTitle = document.title
+let feedScroll = 0, suggested = [], loaded = false
+history.scrollRestoration = 'manual'
+function showMore() {
+  const start = related.childElementCount
+  related.append(...suggested.slice(start,start+12).map(card))
+  $('#nextRelated').hidden = related.childElementCount >= suggested.length
+}
+$('#nextRelated').onclick = showMore
+function refreshWatch() {
+  if (!selected) return
+  $('#name').textContent = selected.title
+  document.title = selected.title + ' · otsosatmne'
+  suggested = recommend(items,[selected.key,...recent.filter(k => k !== selected.key)])
+    .filter(item => item.key !== selected.key)
+  covers.release(related)
+  related.replaceChildren()
+  $('aside').hidden = !suggested.length
+  showMore()
+}
+function goHome(restore=false) {
+  if (location.pathname !== '/') history.pushState(null,'','/')
+  route(restore)
+}
+function route(restore=true) {
+  if (!loaded) return
   stopPreview()
-  selected = item
-  $('#name').textContent = item.title
+  const watching = location.pathname === '/watch'
+  if (watching && !feed.hidden) feedScroll = window.scrollY
+  const key = new URLSearchParams(location.search).get('key')
+  selected = watching ? items.find(item => item.key === key) : null
+  watch.hidden = !watching
+  feed.hidden = watching
+  player.pause()
+  player.removeAttribute('src')
+  player.load()
   $('#error').textContent = ''
-  player.src = media(item)
-  modal.showModal()
-  modal.scrollTop = 0
+  if (!selected) {
+    discussion(null)
+    covers.release(related)
+    related.replaceChildren()
+    if (watching) {
+      $('#name').textContent = document.title = 'Видео не найдено'
+      player.hidden = $('#discussion').hidden = $('aside').hidden = true
+    } else {
+      document.title = homeTitle
+      updateRecommendations()
+    }
+    window.scrollTo(0,!watching && restore ? feedScroll : 0)
+    return
+  }
+  player.hidden = $('#discussion').hidden = false
+  window.scrollTo(0,0)
+  const item = selected
+  refreshWatch()
   discussion(item.key,item,(kind,tag) => {
     category.value = kind === 'category' ? tag.toLowerCase() : ''
     search.value = kind === 'category' ? '' : (kind === 'actor' ? '@' : '#')+tag
     album.value = ''
     tabs[0].click()
-    modal.close()
   },() => {
     updateCategories()
+    refreshWatch()
     updateRecommendations()
   })
+  player.src = media(item)
   player.play().catch(() => {})
+}
+window.addEventListener('popstate',() => route())
+$('#backFeed').onclick = event => {
+  event.preventDefault()
+  goHome(true)
 }
 player.onplaying = () => {
   if (!selected) return
@@ -105,19 +158,12 @@ player.onplaying = () => {
   try { if (profileKey) localStorage.setItem(profileKey,JSON.stringify(recent)) } catch {}
 }
 player.onerror = () => {
+  if (!selected || !player.hasAttribute("src")) return
   $('#error').textContent = 'Не удалось воспроизвести видео. Проверьте формат файла и доступ к S3.'
 }
-$('#close').onclick = () => modal.close()
-modal.onclose = () => {
-  discussion(null)
-  selected = null
-  player.removeAttribute('src')
-  player.load()
-  updateRecommendations()
-}
-
 function card(item) {
-  const button = document.createElement('button')
+  const button = document.createElement('a')
+  button.href = '/watch?key='+encodeURIComponent(item.key)
   button.className = 'card'
   button.innerHTML = '<span class="art"><span class="play">▶</span></span><b></b><small></small>'
   const art = button.firstChild
@@ -140,7 +186,12 @@ function card(item) {
     button.append(cast)
   }
   previewOnHover(button,art,media(item))
-  button.onclick = () => openVideo(item)
+  button.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return
+    event.preventDefault()
+    history.pushState(null,'',button.href)
+    route()
+  }
   return button
 }
 
@@ -151,7 +202,8 @@ function status(message) {
 }
 function render() {
   stopPreview()
-  $('h1').textContent = ['Рекомендации','Новые видео','История просмотров'][mode]
+  if (feed.hidden) return
+  $('#feed h1').textContent = ['Рекомендации','Новые видео','История просмотров'][mode]
   const byKey = new Map(items.map(item => [item.key,item]))
   let list = items
   if (mode === 2) list = recent.map(key => byKey.get(key)).filter(Boolean)
@@ -254,15 +306,18 @@ async function load() {
     tabs.forEach((tab,i) => tab.onclick = () => {
       mode = i
       tabs.forEach(t => t.classList.toggle('active',t === tab))
-      render()
+      if (feed.hidden) goHome()
+      else render()
     })
     search.oninput = category.onchange = album.onchange = render
-    updateRecommendations()
+    loaded = true
+    route(false)
   } catch { status('Не удалось получить видео. Проверьте соединение.') }
 }
 $('#find').onsubmit = event => {
   event.preventDefault()
-  if (items.length) render()
+  if (feed.hidden) goHome()
+  else if (items.length) render()
   search.blur()
 }
 $('#retry').onclick = load

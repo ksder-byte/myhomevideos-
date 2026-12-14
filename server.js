@@ -11,6 +11,7 @@ const {HOST='127.0.0.1', PORT=3000, S3_BUCKET:Bucket,
 const client = new S3Client({endpoint:S3_ENDPOINT || undefined,
   forcePathStyle:S3_FORCE_PATH_STYLE === 'true'})
 const files = new Map([['/', 'index.html'], ['/catalog.js','catalog.js'], ['/app.js','app.js']])
+files.set('/watch','index.html')
 files.set('/covers.js','covers.js')
 files.set('/preview.js','preview.js')
 files.set('/theme.css','theme.css')
