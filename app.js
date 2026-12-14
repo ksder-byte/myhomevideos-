@@ -103,6 +103,50 @@ function goHome(restore=false) {
   if (location.pathname !== '/') history.pushState(null,'','/')
   route(restore)
 }
+const quality = $('#quality'), qualityBar = $('#qualityBar'), qualityNote = $('#qualityNote')
+let qualityTimer, switching
+function available(item,levels) {
+  item.qualities = levels
+  const previous = quality.value
+  quality.length = 1
+  for (const height of levels.slice().sort((a,b) => b-a))
+    quality.add(new Option(height+'p',String(height)))
+  quality.value = previous
+  qualityBar.hidden = !levels.length
+}
+function watchLevels(item) {
+  available(item,item.qualities || [])
+  if (item.qualities.length === 4) return
+  qualityTimer = setInterval(async () => {
+    if (document.hidden) return
+    try {
+      const response = await fetch('/api/qualities?key='+encodeURIComponent(item.key))
+      if (!response.ok) return
+      const levels = await response.json()
+      if (item !== selected || levels.length <= item.qualities.length) return
+      available(item,levels)
+      if (levels.length===4) clearInterval(qualityTimer)
+    } catch {}
+  },60000)
+}
+function changeQuality() {
+  if (!selected) return
+  const state = switching || {time:player.currentTime,playing:!player.paused && !player.ended,rate:player.playbackRate}
+  switching = state
+  $('#error').textContent = ''
+  player.onloadedmetadata = () => {
+    player.onloadedmetadata = null
+    player.currentTime = Math.min(state.time,player.duration || state.time)
+    player.playbackRate = state.rate
+    switching = null
+  }
+  player.src = media(selected)+(quality.value ? '&quality='+quality.value : '')
+  if (state.playing) player.play().catch(() => {})
+}
+quality.onchange = () => {
+  qualityNote.textContent = ''
+  changeQuality()
+}
 function route(restore=true) {
   if (!loaded) return
   stopPreview()
@@ -112,6 +156,10 @@ function route(restore=true) {
   selected = watching ? items.find(item => item.key === key) : null
   watch.hidden = !watching
   feed.hidden = watching
+  clearInterval(qualityTimer)
+  switching = player.onloadedmetadata = null
+  qualityBar.hidden = true
+  quality.value = qualityNote.textContent = ''
   player.pause()
   player.removeAttribute('src')
   player.load()
@@ -144,6 +192,7 @@ function route(restore=true) {
     refreshWatch()
     updateRecommendations()
   })
+  watchLevels(item)
   player.src = media(item)
   player.play().catch(() => {})
 }
@@ -159,6 +208,13 @@ player.onplaying = () => {
 }
 player.onerror = () => {
   if (!selected || !player.hasAttribute("src")) return
+  if (quality.value) {
+    quality.value = ''
+    qualityNote.textContent = 'Версия недоступна. Включён оригинал.'
+    changeQuality()
+    return
+  }
+  switching = player.onloadedmetadata = null
   $('#error').textContent = 'Не удалось воспроизвести видео. Проверьте формат файла и доступ к S3.'
 }
 function card(item) {

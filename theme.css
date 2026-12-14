@@ -177,3 +177,7 @@ main>.row{display:block}
 #related .category{display:none}
 #nextRelated{margin-top:16px;width:100%}
 @media(max-width:850px){#watch{grid-template-columns:minmax(0,1fr);gap:16px}#related .card{grid-template-columns:min(42%,220px) minmax(0,1fr)}}
+
+#qualityBar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;font-size:14px;color:#ccc}
+#qualityBar select{max-width:100%;color:var(--accent);font-weight:bold;padding:6px 12px}
+#qualityNote{color:#bbb;font-size:13px}

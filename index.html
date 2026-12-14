@@ -29,6 +29,11 @@
 <section class="viewing">
 <a id="backFeed" href="/">← К ленте</a>
 <video id="player" controls playsinline></video>
+<div id="qualityBar" hidden>
+<label for="quality">Качество</label>
+<select id="quality"><option value="">Оригинал</option></select>
+<small id="qualityNote" role="status"></small>
+</div>
 <h1 id="name"></h1><p id="error"></p><section id="discussion">
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>

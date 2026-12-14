@@ -4,7 +4,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {S3Client, paginateListObjectsV2, GetObjectCommand} from '@aws-sdk/client-s3'
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner'
-import {catalog} from './catalog.js'
+import {videoIndex,mediaKey} from './renditions.js'
 
 const {HOST='127.0.0.1', PORT=3000, S3_BUCKET:Bucket,
   S3_ENDPOINT, S3_FORCE_PATH_STYLE, S3_PREFIX:Prefix=''} = process.env
@@ -23,8 +23,10 @@ async function list() {
   const objects = []
   for await (const page of paginateListObjectsV2({client}, {Bucket, Prefix}))
     objects.push(...(page.Contents || []))
-  const items = catalog(objects, Prefix)
-  return {items, byKey:new Map(items.map(item => [item.key,item]))}
+  const records = videoIndex(objects,Prefix)
+  const items = records.map(record => record.item)
+  return {items, byKey:new Map(items.map(item => [item.key,item])),
+    records:new Map(records.map(record => [record.item.key,record]))}
 }
 function library() {
   if (!pending || Date.now() >= expires) {
@@ -65,9 +67,13 @@ createServer(async (req,res) => {
       return await recommendations(req,searchParams,send,feed)
     if (pathname === '/api/feed')
       return send(200,JSON.stringify(await feed()),'application/json')
-    if (pathname === '/media') {
+    if (pathname === '/api/qualities') {
       const item = (await library()).byKey.get(searchParams.get('key'))
-      const Key = searchParams.has('cover') ? item?.cover : item?.key
+      return item ? send(200,JSON.stringify(item.qualities),'application/json') : send(404,'Видео не найдено')
+    }
+    if (pathname === '/media') {
+      const record = (await library()).records.get(searchParams.get('key'))
+      const Key = mediaKey(record,searchParams)
       if (Key) {
         const url = await getSignedUrl(client,new GetObjectCommand({Bucket,Key}),{expiresIn:14400})
         res.writeHead(307,{Location:url})
