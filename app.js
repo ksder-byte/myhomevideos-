@@ -94,6 +94,41 @@ function viewLabel(count=0) {
   const suffix = {one:'просмотр',few:'просмотра',many:'просмотров'}
   return numberFormat.format(count)+' '+(suffix[plural.select(count)] || 'просмотров')
 }
+let sendingVote = false
+function drawVotes() {
+  $('#engagement').hidden = !selected
+  if (!selected) return
+  for (const [id,value] of [['like',1],['dislike',-1]]) {
+    const button = $('#'+id)
+    button.disabled = sendingVote
+    button.setAttribute('aria-pressed',String(selected.reaction === value))
+    button.querySelector('span').textContent = numberFormat.format(selected[id+'s'] || 0)
+  }
+}
+async function vote(value) {
+  if (!selected || sendingVote) return
+  const item = selected
+  const params = new URLSearchParams({key:item.key,value:item.reaction === value ? 0 : value})
+  sendingVote = true
+  drawVotes()
+  $('#voteStatus').textContent = ''
+  try {
+    const response = await fetch('/api/reactions?'+params,{
+      method:'POST',headers:{'X-MHV':'1'},redirect:'error'
+    })
+    if (!response.ok) throw Error()
+    Object.assign(item,await response.json())
+    refreshWatch()
+    updateRecommendations()
+  } catch {
+    if (selected === item) $('#voteStatus').textContent = 'Не удалось сохранить оценку. Попробуйте ещё раз.'
+  } finally {
+    sendingVote = false
+    drawVotes()
+  }
+}
+$('#like').onclick = () => vote(1)
+$('#dislike').onclick = () => vote(-1)
 function refreshWatch() {
   if (!selected) return
   $('#name').textContent = selected.title
@@ -187,6 +222,8 @@ function route(restore=true) {
   if (watching && !feed.hidden) feedScroll = window.scrollY
   const key = new URLSearchParams(location.search).get('key')
   selected = watching ? items.find(item => item.key === key) : null
+  drawVotes()
+  $('#voteStatus').textContent = ''
   watch.hidden = !watching
   feed.hidden = watching
   clearInterval(qualityTimer)

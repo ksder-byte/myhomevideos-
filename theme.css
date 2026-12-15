@@ -184,3 +184,13 @@ main>.row{display:block}
 
 #viewCount{color:#bbb;margin:-8px 0 15px;font-size:15px}
 .card .views{color:#d6d6d6}
+
+#engagement,#ratings,#ratings button{display:flex;align-items:center;gap:8px}
+#engagement{flex-wrap:wrap;justify-content:space-between;margin:0 0 16px}
+#viewCount{margin:0}
+#ratings button{font-size:14px;padding:8px 11px;font-weight:600}
+#dislike svg{transform:rotate(180deg)}
+#ratings button[aria-pressed=true]{color:#111;background:var(--accent)}
+#ratings span{font-variant-numeric:tabular-nums}
+#voteStatus{color:#ffb584}
+@media(max-width:440px){#ratings button{gap:5px;font-size:13px;padding:9px 7px}}

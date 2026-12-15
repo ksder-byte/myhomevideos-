@@ -1,3 +1,4 @@
+import {reactions} from './reactions.js'
 import {viewCounter} from './views.js'
 import {cdnBase,cdnUrl} from './cdn.js'
 import {recommendations} from './recommendations.js'
@@ -42,11 +43,13 @@ function library() {
 
 const views = viewCounter(process.env.COMMENTS_DB || 'comments.sqlite',library)
 const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
-async function feed() {
+const votes = reactions(process.env.COMMENTS_DB || 'comments.sqlite',library)
+async function feed(req) {
+  const ratings = votes.ratings(req)
   const {items} = await library()
   const counts = views.counts()
   const metadata = handleComments.metadata?.() || new Map()
-  return items.map(item => ({...item,views:counts.get(item.key) || 0,tags:[],actors:[],category:null,...metadata.get(item.key),cover:!!item.cover}))
+  return items.map(item => ({...item,likes:0,dislikes:0,reaction:0,...ratings.get(item.key),views:counts.get(item.key) || 0,tags:[],actors:[],category:null,...metadata.get(item.key),cover:!!item.cover}))
 }
 
 createServer(async (req,res) => {
@@ -68,11 +71,12 @@ createServer(async (req,res) => {
     if (!Bucket && pathname === '/api/recommendations')
       return send(503,JSON.stringify({error:'Укажите S3_BUCKET в .env и перезапустите сервер.'}),'application/json')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
+    if (pathname === '/api/reactions') return await votes.vote(req,res,searchParams,send)
     if (pathname === '/api/views') return await views.record(req,res,searchParams,send)
     if (pathname === '/api/recommendations')
-      return await recommendations(req,searchParams,send,feed)
+      return await recommendations(req,searchParams,send,() => feed(req))
     if (pathname === '/api/feed')
-      return send(200,JSON.stringify(await feed()),'application/json')
+      return send(200,JSON.stringify(await feed(req)),'application/json')
     if (pathname === '/api/qualities') {
       const item = (await library()).byKey.get(searchParams.get('key'))
       return item ? send(200,JSON.stringify(item.qualities),'application/json') : send(404,'Видео не найдено')

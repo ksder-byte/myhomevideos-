@@ -34,7 +34,12 @@
 <select id="quality"><option value="">Оригинал</option></select>
 <small id="qualityNote" role="status"></small>
 </div>
-<h1 id="name"></h1><p id="viewCount"></p><p id="error"></p><section id="discussion">
+<h1 id="name"></h1><div id="engagement" hidden>
+<p id="viewCount"></p>
+<div id="ratings" role="group" aria-label="Оценить видео">
+<button id="like" aria-pressed="false" title="Нравится"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 10H3v11h4zm0 0 5-7c1-1 3-.4 3 2l-1 4h5a2 2 0 0 1 2 2.5l-2 8A2 2 0 0 1 17 21H7Z"/></svg>Нравится <span>0</span></button>
+<button id="dislike" aria-pressed="false" title="Не нравится"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 10H3v11h4zm0 0 5-7c1-1 3-.4 3 2l-1 4h5a2 2 0 0 1 2 2.5l-2 8A2 2 0 0 1 17 21H7Z"/></svg>Не нравится <span>0</span></button>
+</div></div><p id="voteStatus" role="status"></p><p id="error"></p><section id="discussion">
 <div id="tags"></div>
 <form id="suggest"><select name="kind" aria-label="Тип тега"><option value="tag">Тег</option><option value="actor">Актёр</option><option value="category">Категория</option></select><input placeholder="Имя или название" aria-label="Имя или название" maxlength="40" required><button>Предложить</button></form><p id="tagStatus" role="status"></p>
 <details id="owner" hidden>

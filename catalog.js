@@ -30,22 +30,34 @@ export function matchesVideo(item,query) {
   return [item.title,item.album,category,...actors,...item.tags].some(value => value.toLowerCase().includes(query))
 }
 
+function approval(item) {
+  const likes = item.likes || 0, dislikes = item.dislikes || 0
+  return (likes-dislikes)/(likes+dislikes+5)
+}
+
 export function recommend(items, history) {
-  const tags = new Map()
-  const weights = new Map()
+  const tags = new Map(), albums = new Map()
+  const seen = new Map(history.map((key,i) => [key,i]))
   for (const item of items) {
-    const index = history.indexOf(item.key)
-    if (index >= 0) for (const tag of features(item))
-      tags.set(tag,(tags.get(tag) || 0) + 1/(index+1))
-    if (index >= 0) weights.set(item.album, (weights.get(item.album) || 0) + 1/(index+1))
+    const index = seen.get(item.key)
+    // An explicit dislike overrides the positive signal of watching.
+    const weight = item.reaction === -1 ? -2 : item.reaction === 1 ? 2 :
+      index === undefined ? 0 : 1/(index+1)
+    if (!weight) continue
+    for (const tag of features(item)) tags.set(tag,(tags.get(tag) || 0)+weight)
+    albums.set(item.album,(albums.get(item.album) || 0)+weight)
   }
-  if (!weights.size) return [...items].sort((a,b) =>
-    (b.views || 0) - (a.views || 0) || (b.date || 0) - (a.date || 0))
-  const score = (item, index) => (history.includes(item.key) ? -100 : 0)
-    + 2 * Math.max(0,...features(item).map(tag => tags.get(tag) || 0))
-    + (weights.get(item.album) || 0) + 1/(index+1)
-  return items.map((item,i) => ({item, rank: score(item,i)}))
-    .sort((a,b) => b.rank - a.rank).map(x => x.item)
+  const popular = item => (1+(item.views || 0))*(1+0.4*approval(item))
+  if (!albums.size) return [...items].sort((a,b) =>
+    popular(b)-popular(a) || (b.date || 0)-(a.date || 0))
+  function score(item,index) {
+    const matches = features(item).map(tag => tags.get(tag) || 0)
+    const affinity = Math.max(0,...matches)+Math.min(0,...matches)
+    return 2*affinity + (albums.get(item.album) || 0) + 1/(index+1) + approval(item)
+  }
+  return items.map((item,i) => ({item,rank:score(item,i),
+    group:item.reaction === -1 ? 2 : seen.has(item.key) || item.reaction === 1 ? 1 : 0}))
+    .sort((a,b) => a.group-b.group || b.rank-a.rank).map(x => x.item)
 }
 
 export function categoryGroups(items) {
