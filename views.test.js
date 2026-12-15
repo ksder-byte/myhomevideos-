@@ -47,3 +47,41 @@ test('popularity is the fallback only without usable history; newest breaks ties
   assert.equal(recommend(items,['popular'])[0].key,'new')
   assert.equal(items[0].key,'new')
 })
+
+import {playedMask} from './timeline.js'
+
+test('only covered segments are tracked and gaps are not views',()=>{
+  assert.equal(playedMask([[0,1],[58,60]],60),'1'+'0'.repeat(57)+'11')
+  assert.equal(playedMask([[0,0.2],[0.8,1]],60),'0'.repeat(60))
+  assert.equal(playedMask([],Infinity),'')
+})
+
+test('moments require a valid playback, deduplicate reports and hide sparse data',async t=>{
+  const counter=viewCounter(':memory:',async()=>({byKey:new Map([['a',1],['b',1]])}))
+  const params=new URLSearchParams({key:'a'})
+  const read=()=>counter.moments({method:'GET'},params,(_,json)=>JSON.parse(json))
+  const send=(token,mask,key='a')=>counter.moments({method:'POST',headers:{
+    'x-mhv':'1','x-playback':token,'x-segments':mask
+  }},new URLSearchParams({key}),status=>status)
+  const mask='1'+'0'.repeat(59)
+  assert.equal(await send('a'.repeat(64),mask),403)
+  let playback
+  for(let i=0;i<3;i++) {
+    const req={method:'POST',headers:{'x-mhv':'1'}}
+    const res={setHeader:(_,v)=>req.headers.cookie=v.split(';')[0]}
+    const getToken=()=>counter.record(req,res,params,(_,json)=>JSON.parse(json).playback)
+    playback=await getToken()
+    assert.equal(await getToken(),playback)
+    assert.equal(await send(playback,mask,'b'),403)
+    assert.equal(await send(playback,'x'),400)
+    assert.equal(await send(playback,mask),204)
+    assert.equal(await send(playback,mask),204)
+    assert.equal((await read())[0],i===2?100:0)
+  }
+  const now=Date.now()
+  t.mock.method(Date,'now',()=>now+3600000)
+  assert.equal(await send(playback,'1'.repeat(60)),204)
+  assert.equal((await read())[1],0)
+  t.mock.method(Date,'now',()=>now+7*3600000)
+  assert.equal(await send(playback,mask),403)
+})

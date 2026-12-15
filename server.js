@@ -111,6 +111,7 @@ createServer(async (req,res) => {
       const {byKey} = await library()
       return send(200,JSON.stringify(views.trends(days).filter(row => byKey.has(row.key))),'application/json')
     }
+    if (pathname === '/api/views/moments') return await views.moments(req,searchParams,send)
     if (pathname === '/api/views') return await views.record(req,res,searchParams,send)
     if (pathname === '/api/recommendations')
       return await recommendations(req,searchParams,send,() => feed(req))

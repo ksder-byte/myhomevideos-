@@ -1,4 +1,4 @@
-import {timeline} from './timeline.js'
+import {timeline,playedMask,drawHeat} from './timeline.js'
 import {createCovers} from './covers.js'
 import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
@@ -257,7 +257,8 @@ function goHome(restore=false) {
   route(restore)
 }
 const quality = $('#quality'), qualityBar = $('#qualityBar'), qualityNote = $('#qualityNote')
-let qualityTimer, switching
+let qualityTimer, switching, preferred=''
+try { preferred=localStorage.getItem('mhv-quality') || '' } catch {}
 function available(item,levels) {
   item.qualities = levels
   const previous = quality.value
@@ -269,6 +270,8 @@ function available(item,levels) {
 }
 function watchLevels(item) {
   available(item,item.qualities || [])
+  if (preferred && item.qualities.some(h=>String(h)===preferred)) quality.value=preferred
+  else if (preferred && item.qualities.length) qualityNote.textContent=preferred+'p недоступно. Включён оригинал.'
   if (item.qualities.length === 4) return
   qualityTimer = setInterval(async () => {
     if (document.hidden) return
@@ -289,6 +292,39 @@ function playedSeconds() {
   return seconds
 }
 let viewing
+function collectMoments() {
+  if (!selected || !viewing || switching || !Number.isFinite(player.duration)) return
+  viewing.ranges=mergePlayed(viewing.ranges,player.played)
+  viewing.duration=player.duration
+}
+function reportMoments(state=viewing) {
+  if (!state?.counted) return
+  const mask=playedMask(state.ranges,state.duration)
+  if (!mask.includes('1') || state.mask===mask) return
+  state.mask=mask
+  fetch(state.url,{method:'POST',headers:{'X-MHV':'1','X-Playback':state.counted,'X-Segments':mask},keepalive:true,redirect:'error'})
+    .then(r=>{ if (!r.ok && state.mask===mask) state.mask=null })
+    .catch(()=>{ if (state.mask===mask) state.mask=null })
+}
+function flushMoments() {
+  collectMoments()
+  reportMoments()
+}
+function startMoments(item) {
+  const state=viewing
+  state.url='/api/views/moments?key='+encodeURIComponent(item.key)
+  fetch(state.url).then(r=>r.ok?r.json():null).then(bins=>{
+    if (state!==viewing) return
+    state.bins=bins
+    drawHeat(player,bins)
+  }).catch(()=>{})
+}
+player.addEventListener('loadedmetadata',()=>drawHeat(player,viewing?.bins))
+player.addEventListener('pause',flushMoments)
+player.addEventListener('ended',flushMoments)
+window.addEventListener('pagehide',flushMoments)
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) flushMoments() })
+setInterval(()=>{ if (!player.paused) flushMoments() },15000)
 async function countView() {
   if (!selected || !viewing || viewing.sent || switching || !Number.isFinite(player.duration) || player.duration<=0) return
   if (viewing.elapsed+playedSeconds() < Math.min(10,player.duration/2)) return
@@ -299,7 +335,10 @@ async function countView() {
       method:'POST',headers:{'X-MHV':'1'},keepalive:true,redirect:'error'
     })
     if (!response.ok) return
-    const {views} = await response.json()
+    const {views,playback} = await response.json()
+    visit.counted=playback
+    if (visit===viewing) collectMoments()
+    reportMoments(visit)
     item.views = Math.max(item.views || 0,views)
     if (item === selected) $('#viewCount').textContent = viewLabel(item.views)
     else if (!feed.hidden) render()
@@ -310,6 +349,7 @@ player.addEventListener('ended',countView)
 function changeQuality() {
   if (!selected) return
   saveVisit()
+  flushMoments()
   if (!switching) viewing.elapsed += playedSeconds()
   const state = switching || {time:player.currentTime,playing:!player.paused && !player.ended,rate:player.playbackRate}
   switching = state
@@ -324,6 +364,8 @@ function changeQuality() {
   if (state.playing) player.play().catch(() => {})
 }
 quality.onchange = () => {
+  preferred=quality.value
+  try { localStorage.setItem('mhv-quality',preferred) } catch {}
   qualityNote.textContent = ''
   changeQuality()
 }
@@ -334,6 +376,8 @@ function route(restore=true) {
   const watching = location.pathname === '/watch'
   if (watching && !feed.hidden) feedScroll = window.scrollY
   const key = new URLSearchParams(location.search).get('key')
+  flushMoments()
+  drawHeat(player,null)
   finishVisit()
   selected = watching ? items.find(item => item.key === key) : null
   drawVotes()
@@ -342,7 +386,7 @@ function route(restore=true) {
   watch.hidden = !watching
   feed.hidden = watching
   clearInterval(qualityTimer)
-  viewing = {elapsed:0,sent:false}
+  viewing = {elapsed:0,sent:false,ranges:[]}
   switching = player.onloadedmetadata = null
   qualityBar.hidden = true
   quality.value = qualityNote.textContent = ''
@@ -380,7 +424,8 @@ function route(restore=true) {
     updateRecommendations()
   })
   watchLevels(item)
-  player.src = media(item)
+  startMoments(item)
+  player.src = media(item)+(quality.value ? '&quality='+quality.value : '')
   player.play().catch(() => {})
 }
 window.addEventListener('popstate',() => route())

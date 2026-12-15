@@ -13,11 +13,12 @@
 <details id="profile"><summary>Настройки ленты</summary>
 <p><label><input id="personal" type="checkbox" checked autocomplete="off"> Учитывать просмотры в рекомендациях</label></p>
 <p>В этой вкладке хранятся до 100 последних просмотров, доля просмотра, повторы, быстрые закрытия и показы до 300 карточек. Скрытые видео запоминаются отдельно в этом браузере. При отключении история очищается. Оценки по-прежнему учитываются.</p>
+<p>Для графика популярных моментов плеер передаёт серверу отметки просмотренных отрезков отдельно от рекомендаций. Громкость и качество сохраняются в этом браузере.</p>
 <p>Чтобы помнить просмотры между посещениями, можно включить локальный профиль. Он использует отпечаток браузера из языка, часового пояса, размера экрана и числа логических ядер.</p>
 <button id="consent">Включить профиль</button> <button id="forget">Очистить историю и профиль</button>
 <button id="restoreHidden" hidden>Вернуть скрытые видео</button>
 <span id="profileState" role="status"></span>
-<p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
+<p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет переданный список видео.</label></p>
 <span id="remoteState" role="status"></span></details></div>
 <main id="feed">
 <section id="categoryRail" aria-label="Категории видео" hidden>
@@ -38,10 +39,12 @@
 <main id="watch" hidden>
 <section class="viewing">
 <a id="backFeed" href="/">← К ленте</a>
-<video id="player" controls playsinline></video>
+<div id="screen"><video id="player" controls playsinline></video>
+<span hidden id="jump" role="status"></span></div>
 <div id="timeline" hidden>
 <span id="elapsed"></span>
 <div id="scrub">
+<div id="heat" hidden aria-label="Популярные моменты"></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка с миниатюрами">
 <div id="thumb" hidden aria-hidden="true"><video muted playsinline preload="metadata" disablepictureinpicture></video><span></span></div>
 </div>
