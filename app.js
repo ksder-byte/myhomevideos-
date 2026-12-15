@@ -2,7 +2,7 @@ import {timeline} from './timeline.js'
 import {createCovers} from './covers.js'
 import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
-import {recommend,matchesVideo,categoryGroups} from './catalog.js'
+import {mergePlayed,outcome,recommend,matchesVideo,categoryGroups} from './catalog.js'
 
 const $ = selector => document.querySelector(selector)
 const grid = $('#grid'), search = $('#search'), album = $('#album'), category = $('#category')
@@ -50,6 +50,84 @@ remote.onchange = updateRecommendations
 let profileKey = null
 const profileState = $('#profileState')
 let consentVersion = 0
+let visit
+const signals = new Map(), impressions = new Map()
+const ignored = new Set()
+function options() { return {signals,impressions,ignored,remoteOrder} }
+function readStats(key) {
+  try {
+    const data = JSON.parse((key ? localStorage : sessionStorage).getItem((key || tabKey)+'-stats'))
+    for (const [k,v] of data?.signals || []) if (!signals.has(k)) signals.set(k,v)
+    for (const [k,v] of data?.impressions || []) if (!impressions.has(k)) impressions.set(k,v)
+  } catch {}
+}
+function persistStats() {
+  if (!personal.checked) return
+  while (signals.size>100) signals.delete(signals.keys().next().value)
+  while (impressions.size>300) impressions.delete(impressions.keys().next().value)
+  try {
+    const storage = profileKey ? localStorage : sessionStorage
+    storage.setItem((profileKey || tabKey)+'-stats',JSON.stringify({signals:[...signals],impressions:[...impressions]}))
+  } catch {}
+}
+if (personal.checked) readStats(null)
+function saveVisit(finished=false) {
+  if (!visit || !personal.checked) return
+  visit.ranges = mergePlayed(visit.ranges,player.played)
+  const result = outcome(visit.previous,visit.ranges,player.duration,finished)
+  if (result) {
+    signals.delete(visit.key)
+    signals.set(visit.key,result)
+    persistStats()
+  }
+}
+function finishVisit() {
+  saveVisit(true)
+  visit = null
+}
+player.addEventListener('pause',()=>saveVisit())
+player.addEventListener('ended',finishVisit)
+window.addEventListener('pagehide',()=>saveVisit(true))
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) saveVisit() })
+
+const exposure = new IntersectionObserver(entries=>{
+  for (const {target,intersectionRatio} of entries) {
+    clearTimeout(target.exposureTimer)
+    if (intersectionRatio<0.5) continue
+    target.exposureTimer = setTimeout(()=>{
+      if (!target.isConnected || document.hidden || !personal.checked ||
+          (grid.contains(target) && (mode!==0 || feed.hidden))) return
+      const key = target.dataset.key
+      const count = impressions.get(key) || 0
+      impressions.delete(key)
+      impressions.set(key,count+1)
+      exposure.unobserve(target)
+      persistStats()
+    },1000)
+  }
+},{threshold:0.5})
+function releaseCards(container) {
+  for (const card of container.querySelectorAll('.card')) {
+    clearTimeout(card.exposureTimer)
+    exposure.unobserve(card)
+  }
+  covers.release(container)
+}
+try {
+  for (const key of JSON.parse(localStorage.getItem('mhv-ignored') || '[]')) ignored.add(key)
+} catch {}
+$('#restoreHidden').hidden = !ignored.size
+function changeHidden(key) {
+  if (!key) ignored.clear()
+  else if (!ignored.delete(key)) ignored.add(key)
+  try { localStorage.setItem('mhv-ignored',JSON.stringify([...ignored])) } catch {}
+  $('#restoreHidden').hidden = !ignored.size
+  refreshWatch()
+  render()
+}
+$('#restoreHidden').onclick = ()=>changeHidden()
+$('#notInterested').onclick = ()=>{ if (selected) changeHidden(selected.key) }
+
 async function enable() {
   if (!personal.checked) return
   const version = ++consentVersion
@@ -67,6 +145,9 @@ async function enable() {
     localStorage.setItem(key,JSON.stringify(recent))
     localStorage.removeItem('mhv-history')
     profileKey = key
+    readStats(key)
+    persistStats()
+    sessionStorage.removeItem(tabKey+"-stats")
     sessionStorage.removeItem(tabKey)
     profileState.textContent = 'Профиль включён'
     $('#consent').hidden = true
@@ -77,6 +158,10 @@ $('#consent').onclick = enable
 $('#forget').onclick = () => {
   consentVersion++
   recent = []
+  visit = null
+  signals.clear()
+  impressions.clear()
+  try { sessionStorage.removeItem(tabKey+"-stats") } catch {}
   remote.checked = false
   profileKey = null
   try { sessionStorage.removeItem(tabKey) } catch {}
@@ -157,9 +242,12 @@ function refreshWatch() {
   $('#name').textContent = selected.title
   $('#viewCount').textContent = viewLabel(selected.views)
   document.title = selected.title + ' · otsosatmne'
-  suggested = recommend(items,[selected.key,...recent.filter(k => k !== selected.key)])
+  const hidden = ignored.has(selected.key)
+  $('#notInterested').textContent = hidden ? 'Вернуть в рекомендации' : 'Не интересно'
+  $('#notInterested').setAttribute('aria-pressed',String(hidden))
+  suggested = recommend(items,[selected.key,...recent.filter(k => k !== selected.key)],options())
     .filter(item => item.key !== selected.key)
-  covers.release(related)
+  releaseCards(related)
   related.replaceChildren()
   $('aside').hidden = !suggested.length
   showMore()
@@ -221,6 +309,7 @@ player.addEventListener('timeupdate',countView)
 player.addEventListener('ended',countView)
 function changeQuality() {
   if (!selected) return
+  saveVisit()
   if (!switching) viewing.elapsed += playedSeconds()
   const state = switching || {time:player.currentTime,playing:!player.paused && !player.ended,rate:player.playbackRate}
   switching = state
@@ -245,6 +334,7 @@ function route(restore=true) {
   const watching = location.pathname === '/watch'
   if (watching && !feed.hidden) feedScroll = window.scrollY
   const key = new URLSearchParams(location.search).get('key')
+  finishVisit()
   selected = watching ? items.find(item => item.key === key) : null
   drawVotes()
   $('#voteStatus').textContent = ''
@@ -262,7 +352,7 @@ function route(restore=true) {
   $('#error').textContent = ''
   if (!selected) {
     discussion(null)
-    covers.release(related)
+    releaseCards(related)
     related.replaceChildren()
     if (watching) {
       $('#name').textContent = document.title = 'Видео не найдено'
@@ -300,6 +390,7 @@ $('#backFeed').onclick = event => {
 }
 player.onplaying = () => {
   if (!selected || !personal.checked) return
+  visit ||= {key:selected.key,previous:signals.get(selected.key),ranges:[]}
   recent = [selected.key,...recent.filter(key => key !== selected.key)].slice(0,100)
   try {
     if (profileKey) localStorage.setItem(profileKey,JSON.stringify(recent))
@@ -321,6 +412,8 @@ function card(item,trendCount) {
   const button = document.createElement('a')
   button.href = '/watch?key='+encodeURIComponent(item.key)
   button.className = 'card'
+  button.dataset.key = item.key
+  if (personal.checked && (selected || mode===0)) exposure.observe(button)
   button.innerHTML = '<span class="art"><span class="play">▶</span></span><b></b><small></small>'
   const art = button.firstChild
   art.style.setProperty('--h',[...item.key].reduce((n,c) => (n*31+c.codePointAt(0))%360,0))
@@ -421,12 +514,7 @@ function render() {
   let list = items
   if (mode === 3) list = [...trends.keys()].map(key=>byKey.get(key)).filter(Boolean)
   if (mode === 2) list = recent.map(key => byKey.get(key)).filter(Boolean)
-  if (mode === 0 && remoteOrder) {
-    const top = [...remoteOrder.keys()].map(key => byKey.get(key)).filter(Boolean)
-    const rest = top.length === items.length ? [] :
-      recommend(items,recent).filter(item => !remoteOrder.has(item.key))
-    list = top.concat(rest)
-  } else if (mode === 0) list = recommend(items,recent)
+  if (mode === 0) list = recommend(items,recent,options())
   const query = search.value.trim().toLowerCase()
   syncTile()
   const signature = JSON.stringify([mode,days,album.value,category.value,query])
@@ -434,7 +522,7 @@ function render() {
   filterKey = signature
   matches = list.filter(item => (!album.value || item.album === album.value) &&
     (!category.value || (item.category?.toLowerCase() || '*') === category.value) && matchesVideo(item,query))
-  covers.release(grid)
+  releaseCards(grid)
   grid.replaceChildren()
   appendCards()
   shuffle.disabled = !matches.length
@@ -445,6 +533,7 @@ function render() {
     return
   }
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
+    mode===0 && !list.length && ignored.size ? 'Все рекомендации скрыты. Вернуть видео можно в настройках.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
 }
 

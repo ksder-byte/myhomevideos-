@@ -188,6 +188,7 @@ main>.row{display:block}
 #engagement,#ratings,#ratings button{display:flex;align-items:center;gap:8px}
 #engagement{flex-wrap:wrap;justify-content:space-between;margin:0 0 16px}
 #viewCount{margin:0}
+#ratings{flex-wrap:wrap}
 #ratings button{font-size:14px;padding:8px 11px;font-weight:600}
 #dislike svg{transform:rotate(180deg)}
 #ratings button[aria-pressed=true]{color:#111;background:var(--accent)}

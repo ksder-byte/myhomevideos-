@@ -19,6 +19,19 @@ export function reactions(path,library) {
   const totals = db.prepare(summary+' GROUP BY video')
   const single = db.prepare(summary+' WHERE video=? GROUP BY video')
 
+  // Only aggregated support from a cohort is exposed to the client.
+  const neighbors = db.prepare(`WITH peers AS (
+    SELECT other.voter, COUNT(*) AS common
+    FROM reactions AS own JOIN reactions AS other ON other.video=own.video
+    WHERE own.voter=:me AND own.value=1 AND other.value=1 AND other.voter<>:me
+    GROUP BY other.voter HAVING COUNT(*)>=2
+    ORDER BY common DESC,other.voter LIMIT 80
+  )
+  SELECT r.video, SUM(MIN(p.common,5)) AS support
+  FROM peers p JOIN reactions r ON r.voter=p.voter AND r.value=1
+  WHERE NOT EXISTS (SELECT 1 FROM reactions m WHERE m.voter=:me AND m.video=r.video)
+  GROUP BY r.video HAVING COUNT(*)>=2`)
+
   function ratings(req) {
     const result = new Map()
     for (const {video,likes,dislikes} of totals.iterate())
@@ -27,6 +40,10 @@ export function reactions(path,library) {
     if (id) for (const row of mine.iterate(digest(id))) {
       const record = result.get(row.video)
       if (record) record.reaction = row.value
+    }
+    if (id) for (const {video,support} of neighbors.iterate({me:digest(id)})) {
+      const row = result.get(video)
+      if (row) row.peerBoost = Math.min(3,Math.log2(1+support/2))
     }
     return result
   }
