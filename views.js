@@ -9,6 +9,16 @@ export function viewCounter(path,library) {
     CREATE TABLE IF NOT EXISTS video_views(video TEXT PRIMARY KEY, total INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS recent_views(token TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS recent_views_expiry ON recent_views(expires);`)
+  db.exec(`CREATE TABLE IF NOT EXISTS view_minutes (
+    minute INTEGER NOT NULL, video TEXT NOT NULL, hits INTEGER NOT NULL,
+    PRIMARY KEY(minute,video)
+  ) STRICT;`)
+  const increment = db.prepare('INSERT INTO view_minutes VALUES(?,?,1) ON CONFLICT(minute,video) DO UPDATE SET hits=hits+1')
+  const expire = db.prepare('DELETE FROM view_minutes WHERE minute<=?')
+  const ranking = db.prepare('SELECT video AS key,SUM(hits) AS views FROM view_minutes WHERE minute>? GROUP BY video ORDER BY views DESC, MAX(minute) DESC, video')
+  function trends(days) {
+    return ranking.all(Math.floor(Date.now()/60000)-days*1440)
+  }
   const prune = db.prepare('DELETE FROM recent_views WHERE expires<=?')
   const claim = db.prepare('INSERT OR IGNORE INTO recent_views(token,expires) VALUES(?,?)')
   const add = db.prepare('INSERT INTO video_views(video,total) VALUES(?,1) ON CONFLICT(video) DO UPDATE SET total=total+1')
@@ -34,7 +44,12 @@ export function viewCounter(path,library) {
     db.exec('BEGIN IMMEDIATE')
     try {
       prune.run(now)
-      if (claim.run(token,now+windowSeconds*1000).changes) add.run(key)
+      if (claim.run(token,now+windowSeconds*1000).changes) {
+        add.run(key)
+        const minute = Math.floor(now/60000)
+        increment.run(minute,key)
+        expire.run(minute-30*1440)
+      }
       total = read.get(key).total
       db.exec('COMMIT')
     } catch (error) {
@@ -43,5 +58,5 @@ export function viewCounter(path,library) {
     }
     return reply(200,{views:total})
   }
-  return {record,counts:() => new Map(all.all().map(row => [row.video,row.total]))}
+  return {record,trends,counts:() => new Map(all.all().map(row => [row.video,row.total]))}
 }

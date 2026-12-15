@@ -28,6 +28,15 @@ test('views are scoped to a browser and video with a 30 minute cooldown',async t
   t.mock.method(Date,'now',()=>now+1800001)
   assert.equal(await visit('a',200),3)
   assert.equal(counter.counts().get('b'),1)
+  assert.deepEqual(counter.trends(1).map(row=>[row.key,row.views]),[['a',3],['b',1]])
+  for (const days of [1,7,30]) {
+    t.mock.method(Date,'now',()=>now+days*86400000)
+    assert.equal(counter.trends(days)[0].views,1)
+    t.mock.method(Date,'now',()=>now+days*86400000+3600000)
+    assert.equal(counter.trends(days).length,0)
+    if (days<30) assert.equal(counter.trends(30)[0].views,3)
+  }
+  assert.equal(counter.counts().get('a'),3)
 })
 
 test('popularity is the fallback only without usable history; newest breaks ties',()=>{

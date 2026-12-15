@@ -17,6 +17,7 @@ const client = new S3Client({endpoint:S3_ENDPOINT || undefined,
 const files = new Map([['/', 'index.html'], ['/catalog.js','catalog.js'], ['/app.js','app.js']])
 files.set('/watch','index.html')
 files.set('/covers.js','covers.js')
+files.set('/timeline.js','timeline.js')
 files.set('/preview.js','preview.js')
 files.set('/theme.css','theme.css')
 files.set('/admin','admin.html')
@@ -72,6 +73,12 @@ createServer(async (req,res) => {
       return send(503,JSON.stringify({error:'Укажите S3_BUCKET в .env и перезапустите сервер.'}),'application/json')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
     if (pathname === '/api/reactions') return await votes.vote(req,res,searchParams,send)
+    if (pathname === '/api/trends') {
+      const days = Number(searchParams.get('days') ?? 7)
+      if (![1,7,30].includes(days)) return send(400,'Допустимые периоды 1, 7 и 30 дней')
+      const {byKey} = await library()
+      return send(200,JSON.stringify(views.trends(days).filter(row => byKey.has(row.key))),'application/json')
+    }
     if (pathname === '/api/views') return await views.record(req,res,searchParams,send)
     if (pathname === '/api/recommendations')
       return await recommendations(req,searchParams,send,() => feed(req))

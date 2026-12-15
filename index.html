@@ -8,7 +8,8 @@
 <form id="find" role="search"><input type="search" placeholder="Поиск видео, актёров, категорий и тегов" aria-label="Поиск" id="search">
 <button class="active" aria-label="Найти"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button></form>
 <div class="account"><a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a><button type="button" id="logout" hidden>Выйти</button></div></div></header>
-<div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
+<div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button><button>Тренды</button></nav>
+<button id="shuffle" disabled><svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 5h4c5 0 7 14 12 14h4m-4-4 4 4-4 4M2 19h4c2 0 3-2 4-4m4-6c1-2 2-4 4-4h4m-4-4 4 4-4 4"/></svg>Случайное видео</button>
 <details id="profile"><summary>Настройки ленты</summary>
 <p><label><input id="personal" type="checkbox" checked autocomplete="off"> Учитывать просмотры в рекомендациях</label></p>
 <p>До 100 последних видео сохраняются в этой вкладке. При отключении история очищается. Оценки по-прежнему учитываются.</p>
@@ -24,13 +25,27 @@
 <button id="nextCategory" aria-label="Прокрутить категории вправо" hidden>›</button>
 </section>
 <div class="row"><h1>Рекомендации</h1><div class="filters"><select id="category" aria-label="Категория"><option value="">Все категории</option></select><select id="album" aria-label="Альбом"><option value="">Все альбомы</option></select></div></div>
+<div id="period" role="group" aria-label="Период трендов" hidden>
+<button data-days="1" aria-pressed="false">24 часа</button>
+<button data-days="7" aria-pressed="true">7 дней</button>
+<button data-days="30" aria-pressed="false">30 дней</button>
+</div>
 <section id="state" role="status"><span class="logo">▶</span><p>Загружаем видео…</p><button hidden id="retry">Обновить</button></section>
 <section id="grid"></section>
+<button id="moreFeed" hidden>Показать ещё</button>
 </main>
 <main id="watch" hidden>
 <section class="viewing">
 <a id="backFeed" href="/">← К ленте</a>
 <video id="player" controls playsinline></video>
+<div id="timeline" hidden>
+<span id="elapsed"></span>
+<div id="scrub">
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка с миниатюрами">
+<div id="thumb" hidden aria-hidden="true"><video muted playsinline preload="metadata" disablepictureinpicture></video><span></span></div>
+</div>
+<span id="length"></span>
+</div>
 <div id="qualityBar" hidden>
 <label for="quality">Качество</label>
 <select id="quality"><option value="">Оригинал</option></select>

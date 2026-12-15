@@ -1,3 +1,4 @@
+import {timeline} from './timeline.js'
 import {createCovers} from './covers.js'
 import {previewOnHover,stopPreview} from './preview.js'
 import {discussion} from './discussion.js'
@@ -100,12 +101,13 @@ const media = item => '/media?key=' + encodeURIComponent(item.key)
 document.addEventListener('visibilitychange',stopPreview)
 window.addEventListener('blur',stopPreview)
 window.addEventListener('pagehide',stopPreview)
+const resetTimeline = timeline(player)
 const homeTitle = document.title
 let feedScroll = 0, suggested = [], loaded = false
 history.scrollRestoration = 'manual'
 function showMore() {
   const start = related.childElementCount
-  related.append(...suggested.slice(start,start+12).map(card))
+  related.append(...suggested.slice(start,start+12).map(item=>card(item)))
   $('#nextRelated').hidden = related.childElementCount >= suggested.length
 }
 $('#nextRelated').onclick = showMore
@@ -239,12 +241,14 @@ quality.onchange = () => {
 function route(restore=true) {
   if (!loaded) return
   stopPreview()
+  resetTimeline()
   const watching = location.pathname === '/watch'
   if (watching && !feed.hidden) feedScroll = window.scrollY
   const key = new URLSearchParams(location.search).get('key')
   selected = watching ? items.find(item => item.key === key) : null
   drawVotes()
   $('#voteStatus').textContent = ''
+  shuffle.hidden = watching
   watch.hidden = !watching
   feed.hidden = watching
   clearInterval(qualityTimer)
@@ -266,6 +270,7 @@ function route(restore=true) {
     } else {
       document.title = homeTitle
       updateRecommendations()
+      if (mode === 3) loadTrends()
     }
     window.scrollTo(0,!watching && restore ? feedScroll : 0)
     return
@@ -312,7 +317,7 @@ player.onerror = () => {
   switching = player.onloadedmetadata = null
   $('#error').textContent = 'Не удалось воспроизвести видео. Проверьте формат файла и доступ к S3.'
 }
-function card(item) {
+function card(item,trendCount) {
   const button = document.createElement('a')
   button.href = '/watch?key='+encodeURIComponent(item.key)
   button.className = 'card'
@@ -325,7 +330,8 @@ function card(item) {
   const stats = button.querySelector('small')
   const views = document.createElement('span')
   views.className = 'views'
-  views.textContent = viewLabel(item.views)
+  views.textContent = trendCount === undefined ? viewLabel(item.views) :
+    viewLabel(trendCount)+' за '+(days === 1 ? '24 ч' : days+' дн.')
   stats.append(views,' · '+item.album+' · '+
     new Date(item.date).toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'}))
   if (item.category) {
@@ -355,12 +361,65 @@ function status(message) {
   $('#state p').textContent = message
   $('#retry').hidden = !message
 }
+const moreFeed = $('#moreFeed'), shuffle = $('#shuffle'), period = $('#period')
+let matches = [], limit = 24, filterKey = '', days = 7, trends = new Map(), trendState = '', trendVersion = 0
+let lastRandom
+async function loadTrends() {
+  const version = ++trendVersion
+  trendState = 'loading'
+  if (mode === 3 && !feed.hidden && !trends.size) render()
+  try {
+    const result = await fetch('/api/trends?days='+days)
+    if (!result.ok) throw Error()
+    const rows = await result.json()
+    if (version !== trendVersion) return
+    trends = new Map(rows.map(row=>[row.key,row.views]))
+    trendState = 'ready'
+  } catch {
+    if (version !== trendVersion) return
+    trends.clear()
+    trendState = 'failed'
+  }
+  if (mode === 3 && !feed.hidden) render()
+}
+for (const button of period.children) button.onclick = () => {
+  days = Number(button.dataset.days)
+  for (const option of period.children) option.setAttribute('aria-pressed',String(option === button))
+  trends.clear()
+  loadTrends()
+}
+function appendCards() {
+  const start = grid.childElementCount
+  const batch = matches.slice(start,limit)
+  grid.append(...batch.map(item => card(item,mode===3 ? trends.get(item.key) : undefined)))
+  moreFeed.hidden = grid.childElementCount >= matches.length
+}
+function moreCards() {
+  if (feed.hidden || moreFeed.hidden) return
+  limit += 24
+  appendCards()
+}
+moreFeed.onclick = moreCards
+const scrollObserver = new IntersectionObserver(entries=>{
+  if (entries.some(entry=>entry.isIntersecting)) moreCards()
+},{rootMargin:'500px 0px'})
+scrollObserver.observe(moreFeed)
+shuffle.onclick = () => {
+  const pool = matches.filter(item=>item !== selected && item !== lastRandom)
+  const choices = pool.length ? pool : matches.filter(item=>item !== selected)
+  if (!choices.length) return
+  lastRandom = choices[Math.floor(Math.random()*choices.length)]
+  history.pushState(null,'','/watch?key='+encodeURIComponent(lastRandom.key))
+  route()
+}
 function render() {
   stopPreview()
   if (feed.hidden) return
-  $('#feed h1').textContent = ['Рекомендации','Новые видео','История просмотров'][mode]
+  period.hidden = mode !== 3
+  $('#feed h1').textContent = ['Рекомендации','Новые видео','История просмотров','Тренды'][mode]
   const byKey = new Map(items.map(item => [item.key,item]))
   let list = items
+  if (mode === 3) list = [...trends.keys()].map(key=>byKey.get(key)).filter(Boolean)
   if (mode === 2) list = recent.map(key => byKey.get(key)).filter(Boolean)
   if (mode === 0 && remoteOrder) {
     const top = [...remoteOrder.keys()].map(key => byKey.get(key)).filter(Boolean)
@@ -370,10 +429,21 @@ function render() {
   } else if (mode === 0) list = recommend(items,recent)
   const query = search.value.trim().toLowerCase()
   syncTile()
-  const matches = list.filter(item => (!album.value || item.album === album.value) &&
+  const signature = JSON.stringify([mode,days,album.value,category.value,query])
+  if (signature !== filterKey) limit = 24
+  filterKey = signature
+  matches = list.filter(item => (!album.value || item.album === album.value) &&
     (!category.value || (item.category?.toLowerCase() || '*') === category.value) && matchesVideo(item,query))
   covers.release(grid)
-  grid.replaceChildren(...matches.map(card))
+  grid.replaceChildren()
+  appendCards()
+  shuffle.disabled = !matches.length
+  if (mode === 3 && !list.length) {
+    status(trendState==='loading' ? 'Загружаем тренды…' : trendState==='failed' ?
+      'Не удалось загрузить тренды.' : 'За этот период ещё нет просмотров.')
+    $('#retry').hidden = trendState==='loading'
+    return
+  }
   status(matches.length ? '' : !items.length ? 'В выбранной папке S3 пока нет видео.' :
     !list.length ? 'Здесь появятся просмотренные видео.' : 'Ничего не найдено. Измените запрос или альбом.')
 }
@@ -463,7 +533,10 @@ async function load() {
       mode = i
       tabs.forEach(t => t.classList.toggle('active',t === tab))
       if (feed.hidden) goHome()
-      else render()
+      else {
+        render()
+        if (mode === 3) loadTrends()
+      }
     })
     search.oninput = category.onchange = album.onchange = render
     loaded = true
@@ -476,5 +549,5 @@ $('#find').onsubmit = event => {
   else if (items.length) render()
   search.blur()
 }
-$('#retry').onclick = load
+$('#retry').onclick = () => mode === 3 ? loadTrends() : load()
 load()
