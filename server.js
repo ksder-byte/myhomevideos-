@@ -1,3 +1,4 @@
+import {viewCounter} from './views.js'
 import {cdnBase,cdnUrl} from './cdn.js'
 import {recommendations} from './recommendations.js'
 import {comments} from './comments.js'
@@ -39,11 +40,13 @@ function library() {
   return pending
 }
 
+const views = viewCounter(process.env.COMMENTS_DB || 'comments.sqlite',library)
 const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
 async function feed() {
   const {items} = await library()
+  const counts = views.counts()
   const metadata = handleComments.metadata?.() || new Map()
-  return items.map(item => ({...item,tags:[],actors:[],category:null,...metadata.get(item.key),cover:!!item.cover}))
+  return items.map(item => ({...item,views:counts.get(item.key) || 0,tags:[],actors:[],category:null,...metadata.get(item.key),cover:!!item.cover}))
 }
 
 createServer(async (req,res) => {
@@ -65,6 +68,7 @@ createServer(async (req,res) => {
     if (!Bucket && pathname === '/api/recommendations')
       return send(503,JSON.stringify({error:'Укажите S3_BUCKET в .env и перезапустите сервер.'}),'application/json')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
+    if (pathname === '/api/views') return await views.record(req,res,searchParams,send)
     if (pathname === '/api/recommendations')
       return await recommendations(req,searchParams,send,feed)
     if (pathname === '/api/feed')

@@ -39,6 +39,8 @@ export function recommend(items, history) {
       tags.set(tag,(tags.get(tag) || 0) + 1/(index+1))
     if (index >= 0) weights.set(item.album, (weights.get(item.album) || 0) + 1/(index+1))
   }
+  if (!weights.size) return [...items].sort((a,b) =>
+    (b.views || 0) - (a.views || 0) || (b.date || 0) - (a.date || 0))
   const score = (item, index) => (history.includes(item.key) ? -100 : 0)
     + 2 * Math.max(0,...features(item).map(tag => tags.get(tag) || 0))
     + (weights.get(item.album) || 0) + 1/(index+1)

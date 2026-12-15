@@ -181,3 +181,6 @@ main>.row{display:block}
 #qualityBar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;font-size:14px;color:#ccc}
 #qualityBar select{max-width:100%;color:var(--accent);font-weight:bold;padding:6px 12px}
 #qualityNote{color:#bbb;font-size:13px}
+
+#viewCount{color:#bbb;margin:-8px 0 15px;font-size:15px}
+.card .views{color:#d6d6d6}

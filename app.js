@@ -88,9 +88,16 @@ function showMore() {
   $('#nextRelated').hidden = related.childElementCount >= suggested.length
 }
 $('#nextRelated').onclick = showMore
+const plural = new Intl.PluralRules('ru')
+const numberFormat = new Intl.NumberFormat('ru')
+function viewLabel(count=0) {
+  const suffix = {one:'просмотр',few:'просмотра',many:'просмотров'}
+  return numberFormat.format(count)+' '+(suffix[plural.select(count)] || 'просмотров')
+}
 function refreshWatch() {
   if (!selected) return
   $('#name').textContent = selected.title
+  $('#viewCount').textContent = viewLabel(selected.views)
   document.title = selected.title + ' · otsosatmne'
   suggested = recommend(items,[selected.key,...recent.filter(k => k !== selected.key)])
     .filter(item => item.key !== selected.key)
@@ -129,8 +136,34 @@ function watchLevels(item) {
     } catch {}
   },60000)
 }
+function playedSeconds() {
+  const ranges = player.played
+  let seconds = 0
+  for (let i=0;i<ranges.length;i++) seconds += ranges.end(i)-ranges.start(i)
+  return seconds
+}
+let viewing
+async function countView() {
+  if (!selected || !viewing || viewing.sent || switching || !Number.isFinite(player.duration) || player.duration<=0) return
+  if (viewing.elapsed+playedSeconds() < Math.min(10,player.duration/2)) return
+  const visit = viewing, item = selected
+  visit.sent = true
+  try {
+    const response = await fetch('/api/views?key='+encodeURIComponent(item.key),{
+      method:'POST',headers:{'X-MHV':'1'},keepalive:true,redirect:'error'
+    })
+    if (!response.ok) return
+    const {views} = await response.json()
+    item.views = Math.max(item.views || 0,views)
+    if (item === selected) $('#viewCount').textContent = viewLabel(item.views)
+    else if (!feed.hidden) render()
+  } catch {}
+}
+player.addEventListener('timeupdate',countView)
+player.addEventListener('ended',countView)
 function changeQuality() {
   if (!selected) return
+  if (!switching) viewing.elapsed += playedSeconds()
   const state = switching || {time:player.currentTime,playing:!player.paused && !player.ended,rate:player.playbackRate}
   switching = state
   $('#error').textContent = ''
@@ -157,6 +190,7 @@ function route(restore=true) {
   watch.hidden = !watching
   feed.hidden = watching
   clearInterval(qualityTimer)
+  viewing = {elapsed:0,sent:false}
   switching = player.onloadedmetadata = null
   qualityBar.hidden = true
   quality.value = qualityNote.textContent = ''
@@ -227,8 +261,12 @@ function card(item) {
   if (recent.includes(item.key)) art.classList.add('watched')
   covers.attach(art,media(item),item.cover)
   button.querySelector('b').textContent = item.title
-  button.querySelector('small').textContent = item.album + ' · ' +
-    new Date(item.date).toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'})
+  const stats = button.querySelector('small')
+  const views = document.createElement('span')
+  views.className = 'views'
+  views.textContent = viewLabel(item.views)
+  stats.append(views,' · '+item.album+' · '+
+    new Date(item.date).toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'}))
   if (item.category) {
     const badge = document.createElement('span')
     badge.className = 'category'
@@ -268,7 +306,7 @@ function render() {
     const rest = top.length === items.length ? [] :
       recommend(items,recent).filter(item => !remoteOrder.has(item.key))
     list = top.concat(rest)
-  } else if (mode === 0 && recent.length) list = recommend(items,recent)
+  } else if (mode === 0) list = recommend(items,recent)
   const query = search.value.trim().toLowerCase()
   syncTile()
   const matches = list.filter(item => (!album.value || item.album === album.value) &&
@@ -356,6 +394,7 @@ async function load() {
       if (!response.ok) return status(await response.text())
       items = await response.json()
     }
+    items.sort((a,b) => b.date-a.date)
     updateCategories()
     album.length = 1
     for (const name of new Set(items.map(item => item.album))) album.add(new Option(name,name))

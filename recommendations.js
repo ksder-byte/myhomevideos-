@@ -37,7 +37,7 @@ export async function recommendations(req, params, send, feed) {
   const known = new Set(items.map(item => item.key))
   if (video !== null && !known.has(video)) return error(404,'Видео не найдено')
   const seeds = [...new Set([video,...history].filter(key => known.has(key)))]
-  const ranked = seeds.length ? recommend(items,seeds).filter(item => item.key !== video) : items
+  const ranked = recommend(items,seeds).filter(item => item.key !== video)
   const page = ranked.slice(offset,offset+limit)
   const end = offset + page.length
   return reply(200,{items:page,total:ranked.length,nextOffset:end < ranked.length ? end : null})
