@@ -8,8 +8,20 @@ const grid = $('#grid'), search = $('#search'), album = $('#album'), category = 
 const watch = $('#watch'), feed = $('#feed'), player = $('#player'), related = $('#related')
 const tabs = [...document.querySelectorAll('nav button')]
 let items = [], mode = 0, recent = [], selected
+const personal = $('#personal')
+const tabKey = 'mhv-tab-history'
+personal.checked = true
+try {
+  personal.checked = localStorage.getItem('mhv-use-history') !== 'off'
+  const saved = JSON.parse(sessionStorage.getItem(tabKey) || '[]')
+  if (personal.checked && Array.isArray(saved)) recent = saved.filter(key => typeof key === 'string').slice(0,100)
+} catch {}
 const remote = $('#remote')
 remote.checked = false
+function syncPersonal() {
+  remote.disabled = $('#consent').disabled = !personal.checked
+}
+syncPersonal()
 let remoteOrder, controller
 async function updateRecommendations() {
   controller?.abort()
@@ -38,6 +50,7 @@ let profileKey = null
 const profileState = $('#profileState')
 let consentVersion = 0
 async function enable() {
+  if (!personal.checked) return
   const version = ++consentVersion
   try {
     if (!crypto.subtle) throw Error()
@@ -53,7 +66,8 @@ async function enable() {
     localStorage.setItem(key,JSON.stringify(recent))
     localStorage.removeItem('mhv-history')
     profileKey = key
-    profileState.textContent = 'Включено'
+    sessionStorage.removeItem(tabKey)
+    profileState.textContent = 'Профиль включён'
     $('#consent').hidden = true
     updateRecommendations()
   } catch { profileState.textContent = 'Требуются HTTPS или localhost и доступ к хранилищу браузера.' }
@@ -64,15 +78,22 @@ $('#forget').onclick = () => {
   recent = []
   remote.checked = false
   profileKey = null
+  try { sessionStorage.removeItem(tabKey) } catch {}
   $('#consent').hidden = false
   try {
     for (const key of Object.keys(localStorage))
       if (key.startsWith('mhv-profile-') || ['mhv-salt','mhv-history'].includes(key)) localStorage.removeItem(key)
-    profileState.textContent = 'Отключено'
+    profileState.textContent = 'История и профиль очищены'
   } catch { profileState.textContent = 'Не удалось очистить хранилище' }
   updateRecommendations()
 }
-try { if (localStorage.getItem('mhv-salt')) enable() } catch {}
+personal.onchange = () => {
+  syncPersonal()
+  try { localStorage.setItem('mhv-use-history',personal.checked ? 'on' : 'off') } catch {}
+  if (!personal.checked) $('#forget').click()
+  else profileState.textContent = ''
+}
+try { if (personal.checked && localStorage.getItem('mhv-salt')) enable() } catch {}
 
 const covers = createCovers()
 const media = item => '/media?key=' + encodeURIComponent(item.key)
@@ -273,9 +294,12 @@ $('#backFeed').onclick = event => {
   goHome(true)
 }
 player.onplaying = () => {
-  if (!selected) return
+  if (!selected || !personal.checked) return
   recent = [selected.key,...recent.filter(key => key !== selected.key)].slice(0,100)
-  try { if (profileKey) localStorage.setItem(profileKey,JSON.stringify(recent)) } catch {}
+  try {
+    if (profileKey) localStorage.setItem(profileKey,JSON.stringify(recent))
+    else sessionStorage.setItem(tabKey,JSON.stringify(recent))
+  } catch {}
 }
 player.onerror = () => {
   if (!selected || !player.hasAttribute("src")) return

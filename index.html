@@ -10,8 +10,10 @@
 <div class="account"><a class="adminLink" href="/admin" aria-label="Модерация"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Модерация</span></a><button type="button" id="logout" hidden>Выйти</button></div></div></header>
 <div class="strip"><nav><button class="active">Для вас</button><button>Новые</button><button>История</button></nav>
 <details id="profile"><summary>Настройки ленты</summary>
-<p>С вашего согласия сайт создаст отпечаток из языка, часового пояса, размера экрана и числа логических ядер. Отпечаток остаётся в браузере. История до 100 видео по умолчанию хранится только здесь. Если параметры изменятся, профиль может смениться. Отключение удалит сохранённые профили и историю. Без согласия история доступна до перезагрузки страницы.</p>
-<button id="consent">Согласен, включить</button> <button id="forget">Отключить и очистить</button>
+<p><label><input id="personal" type="checkbox" checked autocomplete="off"> Учитывать просмотры в рекомендациях</label></p>
+<p>До 100 последних видео сохраняются в этой вкладке. При отключении история очищается. Оценки по-прежнему учитываются.</p>
+<p>Чтобы помнить просмотры между посещениями, можно включить локальный профиль. Он использует отпечаток браузера из языка, часового пояса, размера экрана и числа логических ядер.</p>
+<button id="consent">Включить профиль</button> <button id="forget">Очистить историю и профиль</button>
 <span id="profileState" role="status"></span>
 <p><label><input id="remote" type="checkbox" autocomplete="off"> Разрешить до перезагрузки страницы отправлять на сервер ключи последних 100 просмотренных видео для подбора рекомендаций. Сервер не сохраняет историю.</label></p>
 <span id="remoteState" role="status"></span></details></div>
