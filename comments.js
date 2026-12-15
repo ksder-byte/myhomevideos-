@@ -20,7 +20,7 @@ function normalizeLabels(kind,values) {
   return labels
 }
 
-export function comments(path, password, library) {
+export function comments(path, password, library, dashboard) {
   if (!password || password.length < 16)
     return (req,url,send) => send(503,JSON.stringify('Комментарии отключены. Настройте ADMIN_PASSWORD.'),'application/json')
   const db = new DatabaseSync(path)
@@ -66,6 +66,35 @@ export function comments(path, password, library) {
   const readTitle = db.prepare('SELECT title FROM video_titles WHERE video=?')
   const putTitle = db.prepare('INSERT INTO video_titles(video,title) VALUES(?,?) ON CONFLICT(video) DO UPDATE SET title=excluded.title')
   const dropTitle = db.prepare('DELETE FROM video_titles WHERE video=?')
+  db.exec('CREATE TABLE IF NOT EXISTS frames(video TEXT PRIMARY KEY, seconds REAL NOT NULL) STRICT')
+  const frames = db.prepare('SELECT * FROM frames')
+  const setFrame = db.prepare('INSERT INTO frames VALUES(?,?) ON CONFLICT(video) DO UPDATE SET seconds=excluded.seconds')
+  const resetFrame = db.prepare('DELETE FROM frames WHERE video=?')
+  const dropCategory = db.prepare("DELETE FROM tags WHERE video=? AND approved=1 AND kind='category'")
+  async function bulk(data,reply) {
+    const {keys,add=[],remove=[],category} = data
+    if (!Array.isArray(keys) || !keys.length || keys.length>100 || !Array.isArray(add) || !Array.isArray(remove) ||
+        add.length+remove.length>50 || (!add.length && !remove.length && category===undefined))
+      return reply(400,'Выберите до 100 видео и укажите изменения (до 50 тегов)')
+    const plus = normalizeLabels('tag',add), minus = normalizeLabels('tag',remove)
+    const group = normalizeLabels('category',category==null?[]:[category])
+    if (!plus || !minus || !group || [...plus.keys()].some(k=>minus.has(k)))
+      return reply(400,'Проверьте теги и категорию. Нельзя добавить и удалить один тег одновременно.')
+    const {byKey} = await library()
+    if (!keys.every(k=>byKey.has(k))) return reply(404,'Список устарел. Обновите страницу.')
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const key of new Set(keys)) {
+        for (const row of publishedRows.all(key))
+          if (row.kind==='tag' && minus.has(row.label)) removeTag.run(row.id)
+        for (const [label,name] of plus) publish.run(key,label,'tag',name)
+        if (category===null) dropCategory.run(key)
+        for (const [label,name] of group) publish.run(key,label,'category',name)
+      }
+      db.exec('COMMIT')
+    } catch (e) { db.exec('ROLLBACK'); throw e }
+    return reply(200,'Видео обновлены')
+  }
   const titles = db.prepare('SELECT video,title FROM video_titles')
   function snapshot(rows) {
     const meta = {actors:[],category:null,tags:[]}
@@ -189,6 +218,8 @@ export function comments(path, password, library) {
     }
     const key = url.searchParams.get('key')
     if (!admin && !(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
+    if (admin && dashboard && req.method==='GET' && url.searchParams.has('dashboard'))
+      return dashboard(null,reply)
     if (req.method === 'GET') {
       const before = Number(url.searchParams.get('before') ?? Number.MAX_SAFE_INTEGER)
       if (!Number.isSafeInteger(before) || before < 1) return reply(400,'Некорректная страница')
@@ -211,6 +242,16 @@ export function comments(path, password, library) {
     }
     try { data = JSON.parse(Buffer.concat(chunks).toString()) } catch {}
     if (!data || typeof data !== 'object') return reply(400,'Некорректные данные')
+    if (admin && data.action==='queue' && dashboard) return dashboard(data,reply)
+    if (admin && data.action==='bulk') return bulk(data,reply)
+    if (admin && data.action==='frame') {
+      if (!(await library()).byKey.has(key)) return reply(404,'Видео не найдено')
+      if (data.seconds===null) resetFrame.run(key)
+      else if (Number.isFinite(data.seconds) && data.seconds>=0 && data.seconds<864000)
+        setFrame.run(key,data.seconds)
+      else return reply(400,'Некорректное время')
+      return reply(200,'Обложка обновлена')
+    }
     if (tagMode && data.action === 'edit') {
       if (!admin) return reply(403,'Только для администратора')
       const item = (await library()).byKey.get(key)
@@ -270,6 +311,10 @@ export function comments(path, password, library) {
     for (const {video,title} of titles.iterate()) {
       if (!index.has(video)) index.set(video,{tags:[],actors:[],category:null})
       index.get(video).title = title
+    }
+    for (const {video,seconds} of frames.iterate()) {
+      if (!index.has(video)) index.set(video,{tags:[],actors:[],category:null})
+      index.get(video).frame = seconds
     }
     return index
   }

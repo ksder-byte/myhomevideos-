@@ -5,7 +5,7 @@ export function frameTime(duration,random=Math.random) {
 
 // Drawing directly to canvas works with signed cross-origin media without
 // reading its pixels back or requiring a public S3 bucket.
-function extract(src,position) {
+function extract(src,position,seconds) {
   return new Promise(resolve => {
     const video = document.createElement('video')
     const timer = setTimeout(() => finish(null),15000)
@@ -20,7 +20,7 @@ function extract(src,position) {
     video.preload = 'metadata'
     video.onerror = () => finish(null)
     video.onloadedmetadata = () => {
-      const time = frameTime(video.duration,() => position)
+      const time = seconds == null ? frameTime(video.duration,() => position) : Math.max(0,Math.min(seconds,video.duration-0.05))
       if (time === null) return finish(null)
       video.currentTime = time
     }
@@ -76,7 +76,7 @@ export function createCovers() {
       }
       if (!pending.has(src)) {
         if (!positions.has(src)) positions.set(src,Math.random())
-        pending.set(src,extract(src,positions.get(src)).then(frame => {
+        pending.set(src,extract(src,positions.get(src),new URL(src,location.href).searchParams.get('frame')).then(frame => {
           pending.delete(src)
           if (frame) {
             frames.set(src,frame)
@@ -93,7 +93,8 @@ export function createCovers() {
     sources.set(target,src)
     observer.observe(target)
   }
-  function attach(target,src,hasImage) {
+  function attach(target,src,hasImage,seconds) {
+    if (Number.isFinite(seconds)) return observe(target,src+'&frame='+seconds)
     if (!hasImage) return observe(target,src)
     const img = new Image()
     img.alt = ''

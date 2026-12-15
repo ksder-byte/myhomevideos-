@@ -1,3 +1,4 @@
+import {queue,waiting} from './queue.js'
 import {S3Client,paginateListObjectsV2,GetObjectCommand,PutObjectCommand} from '@aws-sdk/client-s3'
 import {createReadStream,createWriteStream} from 'node:fs'
 import {statfs,stat,mkdtemp,rm,unlink} from 'node:fs/promises'
@@ -17,6 +18,7 @@ async function space(bytes) {
   if (bavail*bsize < bytes+1024**3) throw new Error('Not enough temporary space')
 }
 async function processVideo({source,item,folder}) {
+  control.set(folder,'Загрузка')
   await space(source.Size)
   const dir = await mkdtemp(join(tmpdir(),'mhv-'))
   try {
@@ -30,6 +32,7 @@ async function processVideo({source,item,folder}) {
       await space(duration*({360:1,480:1.6,720:3,1080:6}[level])*125000)
       console.log('Encoding',item.key,level+'p')
       const out = join(dir,level+'.mp4')
+      control.set(folder,level+'p')
       await encode(file,out,level)
       const check = await inspect(out)
       if (Math.min(check.width,check.height)!==level || Math.abs(check.duration-duration)>Math.max(2,duration*0.02))
@@ -45,17 +48,24 @@ async function processVideo({source,item,folder}) {
   } finally { await rm(dir,{recursive:true,force:true}) }
 }
 
-const retry = new Map()
+const control = queue(process.env.QUEUE_DB || ':memory:')
+control.reset()
+control.beat()
+setInterval(()=>control.beat(),15000).unref()
 async function scan() {
+  if (control.read().paused) return
   const objects = []
   for await (const page of paginateListObjectsV2({client},{Bucket,Prefix})) objects.push(...(page.Contents || []))
-  for (const record of videoIndex(objects,Prefix)) {
-    if (record.done || retry.get(record.folder)>Date.now()) continue
+  const records = videoIndex(objects,Prefix)
+  while (!control.read().paused) {
+    const [record] = waiting(records,control.jobs())
+    if (!record) break
     try {
       await processVideo(record)
-      retry.delete(record.folder)
+      record.done = true
+      control.done(record.folder)
     } catch (e) {
-      retry.set(record.folder,Date.now()+3600000)
+      control.set(record.folder,'Ошибка',Date.now()+3600000)
       console.error('Retry in one hour',record.item.key,e.code || e.name,e.message.split('\n')[0])
     }
   }
@@ -66,5 +76,5 @@ do {
   try { await scan() }
   catch (e) { console.error('S3 scan failed',e.name,e.$metadata?.httpStatusCode) }
   if (process.argv.includes('--once')) break
-  await wait(60000)
+  await wait(control.read().paused ? 3000 : 60000)
 } while (true)

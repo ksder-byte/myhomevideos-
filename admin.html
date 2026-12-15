@@ -2,11 +2,38 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Модерация · MyHomeVideo</title>
+<title>Управление · otsosatmne</title>
 <link rel="stylesheet" href="/theme.css">
 <header><div class="top"><a href="/" class="brand" aria-label="otsosatmne"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true"><path fill="#ff9900" d="M2 13 18 1l16 12v15q0 3-3 3H5q-3 0-3-3Z"/><path d="M14 11v14l12-7Z"/></svg>otsosat<span>mne</span></a><a class="adminLink" href="/">← К видео</a></div></header>
 <main class="admin">
-<h1>Модерация</h1>
+<h1>Управление сайтом</h1>
+<section id="desk" hidden>
+<div class="deskHead"><h2>Обзор</h2><button id="refreshDesk">Обновить</button></div>
+<p id="deskStatus" role="status"></p>
+<div id="totals"></div>
+<details open><summary>Посещаемость</summary>
+<div class="deskHead"><select id="measure" aria-label="Показатель"><option value="visits">Визиты</option><option value="hits">Просмотры видео</option><option value="cdn">Запросы к CDN</option><option value="direct">Напрямую в S3</option></select>
+<select id="interval" aria-label="Период"><option value="7">7 дней</option><option value="30">30 дней</option></select></div>
+<div id="bars"></div><small id="range"></small>
+<p>Дни по Москве. Новый визит после 30 минут отсутствия. Онлайн за последние 70 секунд.</p></details>
+<details><summary>CDN и хранилище</summary><div id="storage"></div>
+<p>Учитываются перенаправления с сайта, включая загрузку обложек и предпросмотр. Трафик и попадания в кеш доступны у провайдера CDN.</p></details>
+<details><summary>Перекодирование <span id="jobCount"></span></summary>
+<p id="worker"></p><button id="pauseQueue"></button>
+<p>Пауза и пропуск действуют со следующего видео. Обновление каталога занимает до минуты.</p>
+<div id="jobs"></div></details>
+<details><summary>Массовое редактирование</summary>
+<input id="filterVideos" placeholder="Поиск по названию, тегу или категории" aria-label="Поиск по видео">
+<div class="deskHead"><button id="choose">Выбрать до 100</button><button id="clearSelection">Сбросить</button><b id="chosen"></b></div>
+<div id="videoRows"></div>
+<form id="bulk">
+<label>Добавить теги<input id="plus" placeholder="Через запятую"></label>
+<label>Удалить теги<input id="minus" placeholder="Через запятую"></label>
+<label>Категория<select id="categoryMode"><option value="keep">Не менять</option><option value="set">Заменить</option><option value="clear">Убрать</option></select></label>
+<input hidden id="bulkCategory" maxlength="80" placeholder="Новая категория" aria-label="Новая категория">
+<button class="active">Применить к выбранным</button></form>
+<p id="bulkStatus" role="status"></p></details>
+<h2>Модерация</h2></section>
 <form id="login"><input type="password" placeholder="Пароль администратора" aria-label="Пароль администратора" autocomplete="current-password" required><button class="active">Войти</button><small>Вход на 24 часа для модерации и редактирования видео.</small></form>
 <nav hidden><button id="kind">К тегам →</button><button class="active" id="pending">На проверке</button><button id="published">Опубликованные</button><button id="logout">Выйти</button></nav>
 <form hidden id="direct"><select aria-label="Видео" required></select>

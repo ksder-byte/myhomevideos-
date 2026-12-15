@@ -24,6 +24,10 @@ function setAuth(value,remainingMs) {
   $('#logout').hidden = !value
   if (login) {
     login.hidden = value
+    if (typeof window !== 'undefined' && $('#desk')) {
+      $('#desk').hidden = !value
+      import('./dashboard.js').then(m=>m.toggle(authenticated))
+    }
     $('nav').hidden = !value
     if (!value) {
       tagMode = false
@@ -193,6 +197,30 @@ export function discussion(key,item={},filter,onSaved) {
   syncKind()
   const owner = $('#ownTags')
   const result = $('#ownerStatus')
+  function frameLabel() {
+    $('#frameLabel').textContent = Number.isFinite(item.frame) ? 'Кадр обложки · '+item.frame.toFixed(2)+' с' : 'Обложка выбирается автоматически'
+  }
+  frameLabel()
+  async function frame(auto) {
+    if (!authenticated || !key) return
+    const player = $('#player')
+    if (!auto && (player.readyState<2 || player.seeking)) {
+      result.textContent = 'Дождитесь загрузки кадра'
+      return
+    }
+    player.pause()
+    const seconds = auto ? null : player.currentTime
+    try {
+      await request({action:'frame',seconds},null,key,true)
+      item.frame = seconds
+      if (current!==session) return
+      frameLabel()
+      onSaved?.()
+      result.textContent = 'Обложка обновлена'
+    } catch (e) { if (current===session) result.textContent=e.message }
+  }
+  $('#saveFrame').onclick = ()=>frame(false)
+  $('#resetFrame').onclick = ()=>frame(true)
   const title = $('#editTitle'), actors = $('#editActors'), category = $('#editCategory'), tags = $('#editTags')
   const fields = owner.querySelector('fieldset')
   const split = field => field.value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)

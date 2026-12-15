@@ -1,3 +1,5 @@
+import {metrics} from './metrics.js'
+import {queue} from './queue.js'
 import {reactions} from './reactions.js'
 import {viewCounter} from './views.js'
 import {cdnBase,cdnUrl} from './cdn.js'
@@ -7,7 +9,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {S3Client, paginateListObjectsV2, GetObjectCommand} from '@aws-sdk/client-s3'
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner'
-import {videoIndex,mediaKey} from './renditions.js'
+import {videoIndex,mediaKey,directory} from './renditions.js'
 
 const cdn = cdnBase(process.env.CDN_BASE_URL)
 const {HOST='127.0.0.1', PORT=3000, S3_BUCKET:Bucket,
@@ -20,6 +22,7 @@ files.set('/covers.js','covers.js')
 files.set('/timeline.js','timeline.js')
 files.set('/preview.js','preview.js')
 files.set('/theme.css','theme.css')
+files.set('/dashboard.js','dashboard.js')
 files.set('/admin','admin.html')
 files.set('/discussion.js','discussion.js')
 
@@ -30,7 +33,14 @@ async function list() {
     objects.push(...(page.Contents || []))
   const records = videoIndex(objects,Prefix)
   const items = records.map(record => record.item)
-  return {items, byKey:new Map(items.map(item => [item.key,item])),
+  const storage = {objects:objects.length,bytes:0,originals:0,copies:0}
+  const root = directory(Prefix)
+  for (const obj of objects) {
+    storage.bytes += obj.Size || 0
+    if (obj.Key?.startsWith(root)) storage.copies += obj.Size || 0
+  }
+  for (const row of records) storage.originals += row.source.Size || 0
+  return {items,storage, byKey:new Map(items.map(item => [item.key,item])),
     records:new Map(records.map(record => [record.item.key,record]))}
 }
 function library() {
@@ -43,8 +53,29 @@ function library() {
 }
 
 const views = viewCounter(process.env.COMMENTS_DB || 'comments.sqlite',library)
-const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library)
+const handleComments = comments(process.env.COMMENTS_DB || 'comments.sqlite',process.env.ADMIN_PASSWORD,library,dashboard)
 const votes = reactions(process.env.COMMENTS_DB || 'comments.sqlite',library)
+const stats = metrics(process.env.COMMENTS_DB || 'comments.sqlite')
+const control = queue(process.env.QUEUE_DB)
+async function dashboard(data,reply) {
+  const {records,storage} = await library()
+  if (data) {
+    if (!control) return reply(409,'Не подключена общая очередь')
+    const record = records.get(data.key)
+    if (!control.command(data.command,record && !record.done ? record.folder : null))
+      return reply(400,'Недоступное действие')
+    return reply(200,'Команда принята')
+  }
+  const jobs = control?.jobs()
+  const pending = []
+  for (const [key,r] of records) if (!r.done) {
+    const job = jobs?.get(r.folder)
+    pending.push({key,qualities:r.item.qualities,stage:job?.stage,skip:job?.skip,
+      priority:job?.priority||0,retry:job?.retry||0})
+  }
+  pending.sort((a,b)=>Number(!!a.skip)-Number(!!b.skip) || b.priority-a.priority)
+  return reply(200,{...stats.report(),storage,cdn:!!cdn,queue:control?.read(),pending})
+}
 async function feed(req) {
   const ratings = votes.ratings(req)
   const {items} = await library()
@@ -72,6 +103,7 @@ createServer(async (req,res) => {
     if (!Bucket && pathname === '/api/recommendations')
       return send(503,JSON.stringify({error:'Укажите S3_BUCKET в .env и перезапустите сервер.'}),'application/json')
     if (!Bucket) return send(503,'Укажите S3_BUCKET в .env и перезапустите сервер.')
+    if (pathname === '/api/pulse') return stats.pulse(req,res,send)
     if (pathname === '/api/reactions') return await votes.vote(req,res,searchParams,send)
     if (pathname === '/api/trends') {
       const days = Number(searchParams.get('days') ?? 7)
@@ -93,6 +125,7 @@ createServer(async (req,res) => {
       const Key = mediaKey(record,searchParams)
       if (Key) {
         const url = cdnUrl(cdn,Key) || await getSignedUrl(client,new GetObjectCommand({Bucket,Key}),{expiresIn:14400})
+        stats.redirect(cdn)
         res.writeHead(307,{Location:url})
         return res.end()
       }

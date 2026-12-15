@@ -1,9 +1,26 @@
 services:
+  queue-init:
+    image: node:24-bookworm-slim
+    user: "0:0"
+    command: ["chown","1000:1000","/queue"]
+    volumes: [mhv_queue:/queue]
+  app:
+    environment:
+      QUEUE_DB: /queue/jobs.sqlite
+    volumes: [mhv_queue:/queue]
+    depends_on:
+      queue-init:
+        condition: service_completed_successfully
   transcoder:
+    volumes: [mhv_queue:/queue]
+    depends_on:
+      queue-init:
+        condition: service_completed_successfully
     build:
       context: .
       dockerfile: deploy/transcode.Dockerfile
     environment:
+      QUEUE_DB: /queue/jobs.sqlite
       S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET}
       S3_PREFIX: ${S3_PREFIX-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -22,3 +39,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  mhv_queue:

@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tini && 
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
-COPY worker.js encode.js renditions.js catalog.js ./
+COPY queue.js worker.js encode.js renditions.js catalog.js ./
 USER node
 ENTRYPOINT ["/usr/bin/tini","-g","--"]
 CMD ["node","worker.js"]

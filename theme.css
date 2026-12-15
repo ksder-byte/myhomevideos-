@@ -210,3 +210,29 @@ main>.row{display:block}
 #thumb span{display:block;font-weight:bold;color:white;padding-top:3px}
 @media(max-width:1050px){.strip{flex-wrap:wrap;gap:5px}.strip nav button{padding-inline:13px}}
 @media(max-width:600px){.strip nav{width:100%;justify-content:space-between}.strip nav button{padding-inline:4px}#shuffle{font-size:13px;padding:8px 0}#period button{font-size:13px}}
+
+#desk details,#totals>div,#storage>div{border:1px solid var(--line);border-radius:10px;background:#141414;padding:16px;margin:12px 0}
+#desk summary{font-weight:bold;font-size:17px}
+#desk small,#desk p,#jobCount{color:#aaa;font-size:13px}
+#deskStatus{margin:0}
+.deskHead,#jobs>div,#videoRows>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.deskHead{margin:12px 0}
+.deskHead h2{margin:0}
+#desk select{width:auto}
+#totals,#storage{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px}
+#totals strong,#storage strong{display:block;color:var(--accent);font-size:24px;font-variant-numeric:tabular-nums}
+#bars{height:150px;display:flex;align-items:end;gap:4px;background:repeating-linear-gradient(#303030 0 1px,transparent 1px 25%);margin:18px 0 8px}
+#bars div{background:var(--accent);border-radius:4px 4px 0 0;flex:1}
+#bars div:is(:hover,:focus){background:#ffe0a6}
+#jobs,#videoRows{max-height:360px;overflow:auto}
+#jobs>div,#videoRows>div{padding:12px 4px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#jobs b,#videoRows label{flex:1;min-width:120px}
+#videoRows a{color:var(--accent);font-size:13px}
+#videoRows small{width:100%}
+#videoRows input{accent-color:var(--accent);margin-right:10px}
+#desk #bulk{margin:16px 0 0;align-items:end;padding:12px}
+#bulk label{flex:1;min-width:150px}
+#bulk label input,#desk #bulk select,#filterVideos{display:block;width:100%;margin-top:6px}
+#filterVideos{margin-top:16px}
+#desk #bulkCategory{min-width:150px}
+@media(max-width:540px){#totals,#storage{grid-template-columns:1fr 1fr}#totals>div,#storage>div{padding:10px;margin-bottom:0}#desk details{padding:12px}#desk select{max-width:100%}}

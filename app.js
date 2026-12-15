@@ -418,7 +418,7 @@ function card(item,trendCount) {
   const art = button.firstChild
   art.style.setProperty('--h',[...item.key].reduce((n,c) => (n*31+c.codePointAt(0))%360,0))
   if (recent.includes(item.key)) art.classList.add('watched')
-  covers.attach(art,media(item),item.cover)
+  covers.attach(art,media(item),item.cover,item.frame)
   button.querySelector('b').textContent = item.title
   const stats = button.querySelector('small')
   const views = document.createElement('span')
@@ -576,7 +576,7 @@ function categoryTile(group) {
     tile.style.setProperty('--tone',hue)
   }
   tile.append(icon)
-  if (group.cover) covers.attach(tile,media(group.cover),group.cover.cover)
+  if (group.cover) covers.attach(tile,media(group.cover),group.cover.cover,group.cover.frame)
   const name = document.createElement('strong')
   name.textContent = group.name
   const count = document.createElement('small')
@@ -640,3 +640,13 @@ $('#find').onsubmit = event => {
 }
 $('#retry').onclick = () => mode === 3 ? loadTrends() : load()
 load()
+
+function heartbeat() {
+  if (document.hidden && player.paused) return
+  fetch('/api/pulse',{method:'POST',headers:{'X-MHV':'1','X-Playing':player.paused?'0':'1'}}).catch(()=>{})
+}
+heartbeat()
+setInterval(heartbeat,30000)
+document.addEventListener('visibilitychange',heartbeat)
+player.addEventListener('play',heartbeat)
+player.addEventListener('pause',heartbeat)
